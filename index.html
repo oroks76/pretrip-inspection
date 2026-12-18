@@ -152,12 +152,47 @@
   .chips button.out .chipno{text-decoration:line-through;text-decoration-thickness:3px;text-decoration-color:#f87171}
   .chips button.out small{color:#fca5a5;opacity:1}
   .chips button.out[aria-pressed=true]{background:#4b5563;border-color:#d1d5db;color:#f3f4f6}
+  /* header Admin button + admin screen */
+  header h1{font-size:22px;min-width:0}
+  .adminbtn{flex:0 0 auto;min-height:40px;padding:6px 14px;font-size:16px;font-weight:800;border-radius:10px;border:2px solid #4b5d85;background:#1f2d4d;color:var(--text);cursor:pointer}
+  .adminbtn.on{border-color:var(--accent);color:var(--accent)}
+  .adminview{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto}
+  .adminbar{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;background:#0b1220ee;backdrop-filter:blur(6px);
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border-bottom:2px solid var(--line)}
+  .adminbar h2{margin:0;font-size:24px}
+  .adminback{min-height:48px;padding:6px 16px;font-size:19px;font-weight:800;border-radius:10px;border:2px solid #4b5d85;background:#1f2d4d;color:var(--text);cursor:pointer}
+  .adminbody{max-width:900px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom))}
+  .adminh{color:var(--text);font-size:22px;margin:0 0 8px}
+  .adminok{font-size:21px;font-weight:900;color:#86efac;margin:0 0 8px}
+  .badge{display:block;width:100%;text-align:center;padding:16px 12px;border-radius:999px;font-size:22px;font-weight:900;letter-spacing:.5px;border:3px solid rgba(255,255,255,.35)}
+  .badge.ok{background:#16a34a;color:#f0fdf4}
+  .badge.down{background:#dc2626;color:#fff}
+  .badge.limited{background:#d97706;color:#fffbeb}
+  .badge.other{background:#334155;color:#fff}
+  @media (max-width:380px){ header h1{font-size:19px} .net{display:none} }
+  /* PIN pad */
+  .pindots{display:flex;justify-content:center;gap:18px;margin:10px 0 8px}
+  .pindots span{width:22px;height:22px;border-radius:50%;border:3px solid #4b5d85;background:transparent}
+  .pindots span.on{background:var(--accent);border-color:var(--accent)}
+  .pininput{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+  .pinpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:360px;margin:6px auto 12px}
+  .pinpad button{min-height:68px;font-size:30px;font-weight:800;border-radius:12px;border:2px solid #4b5d85;background:#0f1a30;color:var(--text);cursor:pointer}
+  .pinpad button.pk{font-size:19px}
+  .pinpad button:active{background:#1f2d4d}
+  .keep{display:flex;align-items:center;gap:12px;font-size:19px;margin:6px 2px 12px;cursor:pointer}
+  .keep input{width:30px;height:30px;accent-color:var(--accent)}
+  .unlock{width:100%;min-height:68px;font-size:24px;font-weight:900;border-radius:12px;border:0;background:var(--accent);color:#1c1500;cursor:pointer}
+  .unlock:disabled{opacity:.6}
+  /* prominent notes on out-of-service trucks (driver view) */
+  .truck .note.outnote{display:block;background:#fff1f2;color:#7f1d1d;border-radius:10px;padding:10px 14px;font-size:22px;font-weight:800;border-left:8px solid #fecaca}
+  .truck .note.outnote b{display:block;font-size:15px;letter-spacing:.5px;text-transform:uppercase;opacity:.8}
 </style>
 </head>
 <body>
 <header>
   <img src="./icons/icon-192.png" alt="">
   <h1>Pre-Trip Inspection</h1>
+  <button type="button" class="adminbtn" id="adminBtn" aria-haspopup="dialog">Admin</button>
   <span class="net" id="net">Online</span>
 </header>
 <nav class="tabs" role="tablist" aria-label="Sections">
@@ -223,33 +258,42 @@
 
 <main id="trucksView" class="hidden">
   <div class="ts-head"><h2>Truck Status</h2><div class="ts-updated" id="tsUpdated">Loading…</div></div>
-  <p class="ts-hint" id="tsHint"></p>
-  <div class="ts-msg" id="tsMsg" role="status" aria-live="polite"></div>
   <div id="truckList"></div>
-  <div class="editbox">
-    <a href="https://github.com/oroks76/pretrip-inspection/edit/main/trucks.txt" target="_blank" rel="noopener">Edit statuses (Owen/mechanic)</a>
-    <p>Edit the lines, tap Commit changes; the board updates in about a minute.</p>
+</main>
+
+
+<div id="adminView" class="adminview hidden" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+  <div class="adminbar">
+    <button type="button" class="adminback" id="adminBack">‹ Back</button>
+    <h2 id="adminTitle">Admin</h2>
   </div>
-  <div class="adminbox">
-    <button type="button" class="adminlink" id="adminLink" aria-expanded="false" aria-controls="adminPanel">Admin setup</button>
-    <div class="adminpanel hidden" id="adminPanel">
+  <div class="adminbody">
+    <div class="adminpanel" id="adminPanel">
       <div id="adminOff">
-        <p>For Owen's and the mechanic's phones only. Paste a GitHub fine-grained token for this repo with Contents: Read and write. It is saved only on this phone.</p>
-        <label for="adminToken">GitHub token</label>
-        <input id="adminToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
-        <div class="arow">
-          <button type="button" class="ab primary" id="adminSave">Save and check</button>
-          <button type="button" class="ab" id="adminCancel">Cancel</button>
+        <h3 class="adminh">Enter the admin PIN</h3>
+        <p>For Owen and the mechanic. Enter the 4-digit PIN to change truck status and notes.</p>
+        <div class="pindots" id="pinDots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <input id="pinInput" class="pininput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="4-digit admin PIN">
+        <div class="pinpad" id="pinPad">
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+          <button type="button" data-k="clear" class="pk">Clear</button><button type="button" data-k="0">0</button><button type="button" data-k="back" class="pk" aria-label="Delete">&#9003;</button>
         </div>
+        <label class="keep"><input type="checkbox" id="pinKeep" checked> Keep this phone unlocked</label>
+        <button type="button" class="unlock" id="pinUnlock">Unlock</button>
       </div>
       <div id="adminOn" class="hidden">
-        <p>Admin mode is on for this phone. Tap a truck's switch to change it between in service and out of service.</p>
-        <div class="arow"><button type="button" class="ab" id="adminRemove">Remove from this phone</button></div>
+        <div class="adminok">✓ This phone can change truck status</div>
+        <p>Tap a truck's switch to change it between in service and out of service. Notes save when you tap Save or leave the box.</p>
+        <div class="ts-msg" id="tsMsg" role="status" aria-live="polite"></div>
+        <div id="adminTruckList"></div>
+        <div class="arow"><button type="button" class="ab" id="adminLock">Lock</button></div>
       </div>
       <div class="adminstate" id="adminState" role="status" aria-live="polite"></div>
     </div>
   </div>
-</main>
+</div>
 
 <script>
 /* ===================== SUBMISSION SETTINGS =====================
@@ -744,25 +788,42 @@ function truckClass(st){
 function shortTime(ms){
   return new Date(ms).toLocaleString('en-US', {timeZone:'America/Chicago', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + ' CT';
 }
+function truckCardHtml(t, editable){
+  const cls = truckClass(t.status);
+  const label = cls === 'down' ? 'OUT OF SERVICE' : cls === 'limited' ? 'LIMITED' : cls === 'ok' ? 'IN SERVICE' : t.status;
+  const head = '<div class="thead"><span class="no">Truck ' + esc(t.no) + '</span>' +
+    (cls === 'limited' || cls === 'other' ? '<span class="stt">' + esc(t.status) + '</span>' : '') + '</div>';
+  if (!editable) {
+    return '<div class="truck ' + cls + '">' + head +
+      '<div class="badge ' + cls + '" role="status" aria-label="Truck ' + esc(t.no) + ': ' + esc(label) + '">' + esc(label) + '</div>' +
+      (t.note ? (cls === 'down' ? '<span class="note outnote"><b>Note</b>' + esc(t.note) + '</span>' : '<span class="note">' + esc(t.note) + '</span>') : '') + '</div>';
+  }
+  const next = cls === 'down' ? 'in service' : 'out of service';
+  return '<div class="truck ' + cls + '">' + head +
+    '<button type="button" class="tog ' + cls + (savingTrucks.has(t.no) ? ' saving' : '') + '" data-no="' + esc(t.no) + '"' +
+    ' aria-pressed="' + (cls !== 'down') + '" aria-label="Truck ' + esc(t.no) + ': ' + esc(label) + '. Tap to mark ' + next + '.">' +
+    '<span class="knob" aria-hidden="true"></span><span class="tl">' + esc(label) + (savingTrucks.has(t.no) ? ' …' : '') + '</span></button>' +
+    noteHtml(t, true) + '</div>';
+}
+const EMPTY_TRUCKS = '<div class="card" style="text-align:center;font-size:22px;font-weight:700;padding:28px 14px">No truck statuses posted yet</div>';
 function renderTrucks(offline){
   const c = store.get(TK, null);
   const list = $('truckList');
-  if (!c) { list.innerHTML = '<p class="note">Truck status not available' + (offline ? ' (offline)' : '') + '.</p>'; $('tsUpdated').textContent = offline ? 'offline' : ''; return; }
+  if (!c) { list.innerHTML = '<p class="note">Truck status not available' + (offline ? ' (offline)' : '') + '.</p>'; $('tsUpdated').textContent = offline ? 'offline' : ''; renderAdminList(); return; }
   const trucks = parseTrucks(c.text);
-  const admin = isAdmin();
-  list.innerHTML = trucks.length ? trucks.map(t => { const cls = truckClass(t.status);
-    const label = cls === 'down' ? 'OUT OF SERVICE' : cls === 'limited' ? 'LIMITED' : cls === 'ok' ? 'IN SERVICE' : t.status;
-    const next = cls === 'down' ? 'in service' : 'out of service';
-    return '<div class="truck ' + cls + '"><div class="thead"><span class="no">Truck ' + esc(t.no) + '</span>' +
-    (cls === 'limited' || cls === 'other' ? '<span class="stt">' + esc(t.status) + '</span>' : '') + '</div>' +
-    '<button type="button" class="tog ' + cls + (admin ? '' : ' ro') + (savingTrucks.has(t.no) ? ' saving' : '') + '" data-no="' + esc(t.no) + '"' +
-    ' aria-pressed="' + (cls !== 'down') + '" aria-label="Truck ' + esc(t.no) + ': ' + esc(label) + (admin ? '. Tap to mark ' + next + '.' : '') + '">' +
-    '<span class="knob" aria-hidden="true"></span><span class="tl">' + esc(label) + (savingTrucks.has(t.no) ? ' …' : '') + '</span></button>' + noteHtml(t, admin) + '</div>'; }).join('')
-    : '<div class="card" style="text-align:center;font-size:22px;font-weight:700;padding:28px 14px">No truck statuses posted yet</div>';
+  list.innerHTML = trucks.length ? trucks.map(t => truckCardHtml(t, false)).join('') : EMPTY_TRUCKS;
   const u = $('tsUpdated');
   u.className = 'ts-updated' + (offline ? ' off' : '');
   u.textContent = (offline ? 'offline — last update ' : 'Updated ') + shortTime(c.at);
-  $('tsHint').textContent = isAdmin() ? 'Admin phone: tap a switch to change a truck.' : '';
+  renderAdminList();
+}
+function renderAdminList(){
+  const list = $('adminTruckList'); if (!list) return;
+  if (!isAdmin()) { list.innerHTML = ''; return; }
+  const c = store.get(TK, null);
+  if (!c) { list.innerHTML = '<p class="note">Truck status not available.</p>'; return; }
+  const trucks = parseTrucks(c.text);
+  list.innerHTML = trucks.length ? trucks.map(t => truckCardHtml(t, true)).join('') : EMPTY_TRUCKS;
   restoreNoteFocus();
 }
 let trucksLoading = false;
@@ -816,12 +877,39 @@ window.addEventListener('offline', () => renderTrucks(true));
 
 
 /* ---------- admin toggles: in service / out of service (writes trucks.txt on GitHub) ----------
-   The GitHub token is entered once per admin phone and kept only in that phone's localStorage.
-   No token is ever stored in this source code. */
+   The GitHub token is embedded only in encrypted form (PBKDF2-SHA256 + AES-GCM, key from the admin PIN).
+   Entering the PIN decrypts it into memory for the session, or into localStorage if "Keep this phone unlocked" is checked. */
 const GH_API = 'https://api.github.com/repos/oroks76/pretrip-inspection/contents/trucks.txt';
-const AK = 'pti.adminToken';
+const AK = 'pti.adminKey';      // localStorage, only when "Keep this phone unlocked" is checked
+const SK = 'pti.adminKeyS';     // sessionStorage otherwise
+const ADMIN_BLOB = {"v": 1, "kdf": "PBKDF2-SHA256", "iter": 200000, "salt": "x0qD//k3qQcCNj9DkATJeQ==", "iv": "ELfwvd1Vnd7eqEr0", "ct": "oT2kmmA5sN2MhoM9v4YoqqGXdVsX80wdaUyHI9/k/uVLljXwXuY3FsAaKfThiuePHKoSH6BtMVWIeYJ10SVpVwv2wGMXw3AQb/HSqp7KkpfXbZDxEyUK5KuTB+WzO69lUjFDKbc/r+gCgrSyiw=="};
+let memToken = '';
+function adminToken(){
+  if (memToken) return memToken;
+  try { const v = sessionStorage.getItem(SK); if (v) return (memToken = v); } catch(e){}
+  const t = store.get(AK, ''); return typeof t === 'string' && t ? (memToken = t) : '';
+}
+function rememberToken(tok, keep){
+  memToken = tok;
+  try { sessionStorage.setItem(SK, tok); } catch(e){}
+  if (keep) store.set(AK, tok); else { try { localStorage.removeItem(AK); } catch(e){} }
+}
+function forgetToken(){
+  memToken = '';
+  try { sessionStorage.removeItem(SK); } catch(e){}
+  try { localStorage.removeItem(AK); } catch(e){}
+  try { localStorage.removeItem('pti.adminToken'); } catch(e){}
+}
+function b64bytes(b){ const bin = atob(b); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+async function decryptAdminToken(pin){
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt: b64bytes(ADMIN_BLOB.salt), iterations: ADMIN_BLOB.iter, hash:'SHA-256'},
+    base, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv: b64bytes(ADMIN_BLOB.iv)}, key, b64bytes(ADMIN_BLOB.ct));
+  return new TextDecoder().decode(plain).trim();
+}
 const savingTrucks = new Set();
-function adminToken(){ const t = store.get(AK, ''); return typeof t === 'string' && t ? t : ''; }
 function isAdmin(){ return !!adminToken(); }
 function ghHeaders(tok){ return {'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}; }
 function b64decode(b){ const bin = atob(String(b).replace(/\s/g, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
@@ -840,7 +928,7 @@ async function ghPutFile(tok, text, sha, message){
   return res.json();
 }
 function adminInvalid(status){
-  tsMessage('The admin token on this phone no longer works (' + status + '). Open Admin setup to add a new one.', 'bad');
+  tsMessage('The admin token on this phone no longer works (' + status + '). Open Admin to add a new one.', 'bad');
 }
 function tsMessage(text, kind){
   const m = $('tsMsg'); m.className = 'ts-msg' + (kind ? ' ' + kind : ''); m.textContent = text || '';
@@ -866,11 +954,10 @@ function setTruckStatusInText(text, no, newStatus){
 }
 function isConflict(e){ return e && (e.status === 409 || (e.status === 422 && /sha|does not match|is at/i.test(e.message || ''))); }
 
-$('truckList').addEventListener('click', e => {
+$('adminTruckList').addEventListener('click', e => {
   const b = e.target.closest('button.tog'); if (!b) return;
-  const no = b.dataset.no;
-  if (!isAdmin()) { tsMessage('Only admin phones can change truck status.', ''); return; }
-  flipTruck(no);
+  if (!isAdmin()) return;
+  flipTruck(b.dataset.no);
 });
 
 async function flipTruck(no){
@@ -949,18 +1036,18 @@ function setNoteSaveButton(no){
   const c = store.get(TK, null); const cur = c ? parseTrucks(c.text).find(t => t.no === no) : null;
   btn.disabled = noteSaving.has(no) || cleanNote(ta.value) === cleanNote(cur ? cur.note : '');
 }
-$('truckList').addEventListener('input', e => {
+$('adminTruckList').addEventListener('input', e => {
   const ta = e.target.closest('textarea.notein'); if (!ta) return;
   noteDrafts[ta.dataset.no] = ta.value; setNoteSaveButton(ta.dataset.no);
 });
-$('truckList').addEventListener('focusin', e => { const ta = e.target.closest('textarea.notein'); if (ta) noteFocusNo = ta.dataset.no; });
-$('truckList').addEventListener('focusout', e => {
+$('adminTruckList').addEventListener('focusin', e => { const ta = e.target.closest('textarea.notein'); if (ta) noteFocusNo = ta.dataset.no; });
+$('adminTruckList').addEventListener('focusout', e => {
   const ta = e.target.closest('textarea.notein'); if (!ta) return;
   const no = ta.dataset.no; noteFocusNo = null;
   if (e.relatedTarget && e.relatedTarget.classList && e.relatedTarget.classList.contains('notesave') && e.relatedTarget.dataset.no === no) return; // the Save click handles it
   saveNote(no);
 });
-$('truckList').addEventListener('click', e => {
+$('adminTruckList').addEventListener('click', e => {
   const b = e.target.closest('button.notesave'); if (!b) return;
   saveNote(b.dataset.no);
 });
@@ -1020,51 +1107,80 @@ async function saveNote(no){
   setTimeout(applyPendingTrucks, 0);
 }
 
-/* admin setup panel */
+/* admin screen (opened from the header Admin button) */
 function renderAdminPanel(){
   const on = isAdmin();
   $('adminOn').classList.toggle('hidden', !on);
   $('adminOff').classList.toggle('hidden', on);
+  $('adminBtn').classList.toggle('on', on);
+  $('adminBtn').setAttribute('aria-label', on ? 'Admin (this phone can change truck status)' : 'Admin');
+  renderAdminList();
 }
-$('adminLink').addEventListener('click', () => {
-  const p = $('adminPanel'); const open = p.classList.contains('hidden');
-  p.classList.toggle('hidden', !open);
-  $('adminLink').setAttribute('aria-expanded', String(open));
+function openAdmin(){
+  $('adminView').classList.remove('hidden');
   $('adminState').textContent = ''; $('adminState').className = 'adminstate';
+  tsMessage('', '');
   renderAdminPanel();
-  if (open && !isAdmin()) $('adminToken').focus();
+  loadTrucks();
+  window.scrollTo(0, 0);
+  $('adminBack').focus({preventScroll:true});
+}
+function closeAdmin(){
+  const a = document.activeElement;
+  if (a && a.classList && a.classList.contains('notein')) a.blur(); // save a note being edited
+  $('adminView').classList.add('hidden');
+  renderTrucks(navigator.onLine === false);
+}
+$('adminBtn').addEventListener('click', openAdmin);
+$('adminBack').addEventListener('click', closeAdmin);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('adminView').classList.contains('hidden')) closeAdmin(); });
+/* PIN pad */
+let pinValue = '';
+function renderPin(){
+  $('pinInput').value = pinValue;
+  $('pinDots').querySelectorAll('span').forEach((d, i) => d.classList.toggle('on', i < pinValue.length));
+}
+$('pinPad').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  const k = b.dataset.k;
+  if (k === 'clear') pinValue = '';
+  else if (k === 'back') pinValue = pinValue.slice(0, -1);
+  else if (pinValue.length < 4) pinValue += k;
+  $('adminState').textContent = ''; $('adminState').className = 'adminstate';
+  renderPin();
+  if (pinValue.length === 4) unlockAdmin();
 });
-$('adminCancel').addEventListener('click', () => { $('adminPanel').classList.add('hidden'); $('adminLink').setAttribute('aria-expanded', 'false'); $('adminToken').value = ''; });
-$('adminSave').addEventListener('click', async () => {
-  const tok = $('adminToken').value.trim();
+$('pinInput').addEventListener('input', () => { pinValue = $('pinInput').value.replace(/\D+/g, '').slice(0, 4); renderPin(); });
+$('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') unlockAdmin(); });
+$('pinUnlock').addEventListener('click', () => unlockAdmin());
+let unlocking = false;
+async function unlockAdmin(){
+  if (unlocking) return;
   const st = $('adminState'); st.className = 'adminstate';
-  if (!tok) { st.textContent = 'Paste the token first.'; st.className = 'adminstate bad'; return; }
-  st.textContent = 'Checking…';
-  $('adminSave').disabled = true;
-  try {
-    const f = await ghGetFile(tok); // read access?
-    // write access check without changing anything: a PUT with a wrong sha is refused with 409 only if writing is allowed
-    let canWrite = false;
-    try { await ghPutFile(tok, f.text, '0000000000000000000000000000000000000000', 'admin check (no change)'); canWrite = true; }
-    catch(e) { if (isConflict(e)) canWrite = true; else throw e; }
-    if (!canWrite) throw ghErr(403);
-    store.set(AK, tok);
-    $('adminToken').value = '';
-    st.textContent = 'This phone can change truck status'; st.className = 'adminstate ok';
-    renderAdminPanel(); renderTrucks(false); loadTrucks();
-  } catch(e) {
-    let why = 'Could not check the token (network error). Try again.';
-    if (e && e.status === 401) why = 'GitHub did not accept this token. Check that it was copied completely.';
-    else if (e && (e.status === 403 || e.status === 404)) why = 'This token cannot change files in pretrip-inspection. It needs Contents: Read and write on that repository.';
-    else if (e && e.status) why = 'GitHub answered with error ' + e.status + '. Try again.';
-    st.textContent = why; st.className = 'adminstate bad';
-  } finally { $('adminSave').disabled = false; }
-});
-$('adminRemove').addEventListener('click', () => {
-  try { localStorage.removeItem(AK); } catch(e){}
-  $('adminToken').value = '';
-  const st = $('adminState'); st.textContent = 'Removed. This phone can no longer change truck status.'; st.className = 'adminstate';
+  if (pinValue.length !== 4) { st.textContent = 'Enter the 4-digit PIN.'; st.className = 'adminstate bad'; return; }
+  if (!(window.crypto && crypto.subtle)) { st.textContent = 'This browser cannot unlock admin. Try updating the browser.'; st.className = 'adminstate bad'; return; }
+  unlocking = true; $('pinUnlock').disabled = true; st.textContent = 'Checking…';
+  let tok = '';
+  try { tok = await decryptAdminToken(pinValue); } catch(e) { tok = ''; }
+  pinValue = ''; renderPin();
+  if (!tok) {
+    unlocking = false; $('pinUnlock').disabled = false;
+    st.textContent = 'Wrong PIN'; st.className = 'adminstate bad';
+    return;
+  }
+  rememberToken(tok, $('pinKeep').checked);
+  st.textContent = '';
   renderAdminPanel(); renderTrucks(false); loadTrucks();
+  unlocking = false; $('pinUnlock').disabled = false;
+}
+$('adminLock').addEventListener('click', () => {
+  const a = document.activeElement;
+  if (a && a.blur) a.blur();
+  forgetToken();
+  for (const k of Object.keys(noteDrafts)) delete noteDrafts[k];
+  renderAdminPanel(); renderTrucks(false);
+  const st = $('adminState'); st.textContent = 'Locked.'; st.className = 'adminstate';
+  loadTrucks();
 });
 renderAdminPanel();
 loadTrucks();

@@ -64,7 +64,7 @@ truck number | STATUS | note
 
 The app loads `trucks.txt` from the network when it opens, every 5 minutes while open, and when the Truck Status tab is opened or the app comes back to the foreground. Offline, it shows the last copy it loaded, labeled "offline — last update <time>".
 
-**How to edit (Owen/mechanic):** at the bottom of the Truck Status tab tap **Edit statuses (Owen/mechanic)**, which opens https://github.com/oroks76/pretrip-inspection/edit/main/trucks.txt in GitHub's editor (works on a phone). Edit the lines, tap **Commit changes**; the board updates in about a minute. No PIN is needed because GitHub sign-in protects editing (you must be signed in to GitHub as the repo owner).
+**How to edit (Owen/mechanic):** use the **Admin** button in the header (see the Admin PIN section below). The Truck Status tab itself is view-only.
 
 ## Files
 - `index.html` – the app
@@ -88,3 +88,31 @@ The app loads `trucks.txt` from the network when it opens, every 5 minutes while
   - FormSubmit file delivery (tested Dec 18, 2026): the `/ajax/` endpoint accepts the submission but **drops files**, even with multipart FormData. Files arrive only when posted as multipart FormData to the non-ajax endpoint `https://formsubmit.co/oo.311+pretrip@mail.grokbot.com`. They arrive as **email attachments** with their filenames. Several files must use different field names (`attachment`, `attachment2`, `attachment3`); repeating `attachment` keeps only the last file. The non-ajax endpoint answers with an HTML page (HTTP 200) and allows CORS.
   - Inspections with photos use that multipart endpoint and wait for the result. If it fails, a message is shown and the form (including photos) stays filled for retry. Inspections without photos still use the `/ajax/` JSON endpoint as before.
   - Every submission now also has `Photos` (count) in the email body and `photos` in `payload_json`.
+
+## Admin PIN (Dec 18, 2026)
+- A small **Admin** button in the header opens a full-screen Admin screen with a **‹ Back** button.
+- The Admin screen asks for a 4-digit PIN on a big keypad. The PIN is **1234**. There is no token setup on any phone.
+- The GitHub token that saves truck changes is built into the app **only in encrypted form**: PBKDF2-SHA256 (200,000 iterations, random salt) derives a key from the PIN, and AES-GCM encrypts the token. Only the salt, IV and ciphertext (base64) are in `index.html` (`ADMIN_BLOB`). The plain token is not in the repo.
+- A wrong PIN shows "Wrong PIN". The right PIN decrypts the token in the browser.
+- **Keep this phone unlocked** (checked by default) stores the decrypted token in that phone's localStorage so the PIN isn't needed again. If unchecked, it is kept only for that browser session (sessionStorage).
+- **Lock** clears the stored token on that phone and returns to the PIN screen.
+- Once unlocked, the Admin screen shows "This phone can change truck status" and the editable list: each truck's in/out-of-service switch and an optional note box, with the same save, sha-retry and rollback logic.
+- The **Truck Status** tab is view-only for everyone: colored badges and notes as plain text. A note on an OUT OF SERVICE truck is shown prominently in a highlighted box under the truck. Notes are optional; there is no required reason prompt.
+- The old "Edit statuses (Owen/mechanic)" GitHub link and "Admin setup" link are removed.
+- Service worker cache: `pretrip-v6`.
+- Security note: a 4-digit PIN has only 10,000 possibilities, so anyone who reads the public page source could try them all offline and recover the token. This is basic security meant to keep drivers from changing statuses, not strong protection. The token can only change contents of this one repository.
+
+### Changing the PIN
+Re-encrypt the token with the new PIN and replace `ADMIN_BLOB` in `index.html`. On the box, with the token saved in `/workspace/pretrip-secret/admin-token.txt`:
+
+```
+node /workspace/pretrip-secret/encrypt-token.js <new PIN>
+```
+
+This writes `/workspace/pretrip-secret/admin-blob.json` (salt, IV, ciphertext only). Put that JSON in `ADMIN_BLOB`, bump the service worker cache, commit and push. Never commit the token itself. Phones that were kept unlocked stay unlocked until they tap Lock, because they already hold the decrypted token.
+
+### Rotating or revoking the token
+The token is managed at https://github.com/settings/personal-access-tokens/25182913 (fine-grained, only `oroks76/pretrip-inspection`, Contents: Read and write, expires Dec 18, 2027).
+- **Revoke:** delete or revoke it on that page. Admin saves then fail with an error until a new token is built in.
+- **Rotate:** create a new fine-grained token with the same scope, save it to `/workspace/pretrip-secret/admin-token.txt`, run the encrypt script with the PIN, replace `ADMIN_BLOB`, bump the cache, push, then revoke the old token. Phones that were kept unlocked still hold the old decrypted token, so they must tap **Lock** and enter the PIN again.
+- When the token expires (Dec 18, 2027), rotate it the same way.
