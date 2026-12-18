@@ -59,6 +59,33 @@
   #confirm p{font-size:19px}
   #confirm .summary{text-align:left}
   #confirm .summary div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:18px}
+  /* tabs */
+  nav.tabs{position:sticky;top:calc(62px + env(safe-area-inset-top));z-index:4;display:flex;background:#0b1220;border-bottom:2px solid var(--line);max-width:100%}
+  nav.tabs button{flex:1;min-height:56px;font-size:20px;font-weight:800;background:transparent;color:var(--muted);border:0;border-bottom:4px solid transparent;cursor:pointer}
+  nav.tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+  /* truck status */
+  #trucksView{max-width:900px}
+  .ts-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 2px 12px}
+  .ts-head h2{margin:0;font-size:26px}
+  .ts-updated{color:var(--muted);font-size:17px;font-weight:700}
+  .ts-updated.off{color:#fdba74}
+  .truck{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center;border-radius:14px;padding:16px 18px;margin-bottom:12px;border:3px solid transparent}
+  .truck .no{font-size:30px;font-weight:900;white-space:nowrap}
+  .truck .stt{font-size:24px;font-weight:900;text-align:right;letter-spacing:.5px}
+  .truck .note{grid-column:1 / -1;font-size:21px;font-weight:600}
+  .truck.down{background:#7f1d1d;border-color:#f87171;color:#fff}
+  .truck.limited{background:#78350f;border-color:#fbbf24;color:#fffbeb}
+  .truck.ok{background:#14532d;border-color:#4ade80;color:#f0fdf4}
+  .truck.other{background:#1f2d4d;border-color:#4b5d85}
+  @media (min-width:700px){
+    .truck{grid-template-columns:auto auto 1fr;padding:20px 24px}
+    .truck .no{font-size:36px}
+    .truck .stt{text-align:left;font-size:28px;min-width:220px}
+    .truck .note{grid-column:auto;font-size:26px}
+  }
+  .editbox{margin-top:26px;text-align:center}
+  .editbox a{display:inline-block;color:#93c5fd;font-size:17px;font-weight:700;padding:12px}
+  .editbox p{color:var(--muted);font-size:15px;margin:0}
   .hidden{display:none!important}
 </style>
 </head>
@@ -68,7 +95,12 @@
   <h1>Pre-Trip Inspection</h1>
   <span class="net" id="net">Online</span>
 </header>
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button type="button" role="tab" id="tabInspection" aria-selected="true" aria-controls="inspectionTab">Inspection</button>
+  <button type="button" role="tab" id="tabTrucks" aria-selected="false" aria-controls="trucksView">Truck Status</button>
+</nav>
 
+<div id="inspectionTab">
 <main id="formView">
   <section class="card">
     <label for="driver">Driver name</label>
@@ -95,6 +127,16 @@
   <div class="card summary" id="cSummary"></div>
   <button class="submit" id="again" type="button">Start new inspection</button>
   <footer>Reports go out at 7:00 AM and 1:00 PM Central</footer>
+</main>
+</div>
+
+<main id="trucksView" class="hidden">
+  <div class="ts-head"><h2>Truck Status</h2><div class="ts-updated" id="tsUpdated">Loading…</div></div>
+  <div id="truckList"></div>
+  <div class="editbox">
+    <a href="https://github.com/oroks76/pretrip-inspection/edit/main/trucks.txt" target="_blank" rel="noopener">Edit statuses (Owen/mechanic)</a>
+    <p>Edit the lines, tap Commit changes; the board updates in about a minute.</p>
+  </div>
 </main>
 
 <script>
@@ -397,6 +439,76 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) flus
   store.set(K.queue, q);
 })();
 renderItems(); renderRecent(); updateNet(); flushQueue();
+
+/* ---------- tabs + Truck Status board (data: ./trucks.txt) ---------- */
+const TRUCKS_REFRESH_MS = 5 * 60 * 1000;
+const TK = 'pti.trucks';
+let currentTab = 'inspection';
+function showTab(t){
+  currentTab = t;
+  $('tabInspection').setAttribute('aria-selected', String(t === 'inspection'));
+  $('tabTrucks').setAttribute('aria-selected', String(t === 'trucks'));
+  $('inspectionTab').classList.toggle('hidden', t !== 'inspection');
+  $('trucksView').classList.toggle('hidden', t !== 'trucks');
+  if (t === 'trucks') loadTrucks();
+  window.scrollTo(0, 0);
+}
+$('tabInspection').addEventListener('click', () => showTab('inspection'));
+$('tabTrucks').addEventListener('click', () => showTab('trucks'));
+
+function parseTrucks(text){
+  return text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')).map(l => {
+    const p = l.split('|').map(x => x.trim());
+    return {no: p[0] || '', status: (p[1] || '').toUpperCase() || 'IN SERVICE', note: p.slice(2).join(' | ')};
+  }).filter(t => t.no);
+}
+function truckClass(st){
+  if (/^DOWN|OUT OF SERVICE|OOS/.test(st)) return 'down';
+  if (/^LIMITED/.test(st)) return 'limited';
+  if (/IN SERVICE|^OK|^UP|BACK/.test(st)) return 'ok';
+  return 'other';
+}
+function shortTime(ms){
+  return new Date(ms).toLocaleString('en-US', {timeZone:'America/Chicago', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + ' CT';
+}
+function renderTrucks(offline){
+  const c = store.get(TK, null);
+  const list = $('truckList');
+  if (!c) { list.innerHTML = '<p class="note">Truck status not available' + (offline ? ' (offline)' : '') + '.</p>'; $('tsUpdated').textContent = offline ? 'offline' : ''; return; }
+  const trucks = parseTrucks(c.text);
+  list.innerHTML = trucks.length ? trucks.map(t =>
+    '<div class="truck ' + truckClass(t.status) + '"><span class="no">Truck ' + esc(t.no) + '</span><span class="stt">' + esc(t.status) + '</span>' +
+    (t.note ? '<span class="note">' + esc(t.note) + '</span>' : '') + '</div>').join('')
+    : '<div class="card" style="text-align:center;font-size:22px;font-weight:700;padding:28px 14px">No truck statuses posted yet</div>';
+  const u = $('tsUpdated');
+  u.className = 'ts-updated' + (offline ? ' off' : '');
+  u.textContent = (offline ? 'offline — last update ' : 'Updated ') + shortTime(c.at);
+}
+let trucksLoading = false;
+async function loadTrucks(){
+  if (trucksLoading) return;
+  trucksLoading = true;
+  renderTrucks(navigator.onLine === false);
+  try {
+    if (navigator.onLine === false) throw new Error('offline');
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+    const res = await fetch('./trucks.txt?t=' + Date.now(), {cache:'no-store', signal: ctrl ? ctrl.signal : undefined});
+    if (timer) clearTimeout(timer);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    if (/^\s*<(!doctype|html)/i.test(text)) throw new Error('not text');
+    store.set(TK, {text, at: Date.now()});
+    renderTrucks(false);
+  } catch(e) {
+    renderTrucks(true);
+  } finally { trucksLoading = false; }
+}
+setInterval(() => { if (!document.hidden) loadTrucks(); }, TRUCKS_REFRESH_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && currentTab === 'trucks') loadTrucks(); });
+window.addEventListener('online', () => loadTrucks());
+window.addEventListener('offline', () => renderTrucks(true));
+loadTrucks();
 
 if ('serviceWorker' in navigator) {
   const reg = () => navigator.serviceWorker.register('./sw.js').catch(() => {});

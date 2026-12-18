@@ -35,8 +35,28 @@ Reliability: the inspection is saved on the phone before sending. If the phone i
 ## Digest
 Digest: a scheduled job at 7:00 AM and 1:00 PM Central collects all inspections received since the last digest, groups them by driver, and emails one report to the owner. The app itself does not send digests; it only delivers each inspection to the collection inbox. Drivers start around 6 AM, so the 7 AM digest catches the morning wave.
 
+## Truck Status board
+A second tab, **Truck Status**, next to **Inspection** at the top of the app. It shows one big color-coded row per truck: red = DOWN, amber = LIMITED, green = IN SERVICE, with "Updated <time>" at the top. If no trucks are listed it says "No truck statuses posted yet".
+
+The data is the plain text file `trucks.txt` in the repo root. Format, one truck per line, parts separated by `|`:
+
+```
+truck number | STATUS | note
+```
+
+- `DOWN` (red): truck is out of service, e.g. `# 12 | DOWN | until Friday`
+- `LIMITED` (amber): usable but has a problem, e.g. `# 3 | LIMITED | no heater`
+- `IN SERVICE` (green): back in service / OK, e.g. `# 7 | IN SERVICE | back in service 12/18`
+- The note is optional and may be left blank. If the status is blank or missing, the truck shows as IN SERVICE.
+- Lines starting with `#` are comments and are not shown.
+
+The app loads `trucks.txt` from the network when it opens, every 5 minutes while open, and when the Truck Status tab is opened or the app comes back to the foreground. Offline, it shows the last copy it loaded, labeled "offline — last update <time>".
+
+**How to edit (Owen/mechanic):** at the bottom of the Truck Status tab tap **Edit statuses (Owen/mechanic)**, which opens https://github.com/oroks76/pretrip-inspection/edit/main/trucks.txt in GitHub's editor (works on a phone). Edit the lines, tap **Commit changes**; the board updates in about a minute. No PIN is needed because GitHub sign-in protects editing (you must be signed in to GitHub as the repo owner).
+
 ## Files
 - `index.html` – the app
 - `manifest.webmanifest`, `icons/` – install metadata and icons
 - `sw.js` – offline cache
+- `trucks.txt` – Truck Status board data (edit on GitHub)
 - `.nojekyll` – serve files as-is on GitHub Pages

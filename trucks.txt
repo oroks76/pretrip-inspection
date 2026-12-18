@@ -1,0 +1,13 @@
+# Truck Status board - edit this file to change what drivers see in the app.
+# One truck per line, three parts separated by | :
+#   truck number | STATUS | note
+# STATUS must be one of:
+#   DOWN        (red)    truck is out of service
+#   LIMITED     (amber)  truck can be used but has a problem
+#   IN SERVICE  (green)  truck is back in service / OK
+# The note is optional. If the status is left blank, the truck shows as IN SERVICE.
+# Lines starting with # are comments and are not shown.
+# To add a truck, copy the example below, remove the # at the start, and change it:
+# 12 | DOWN | until Friday
+24903 | IN SERVICE |
+21901 | IN SERVICE |

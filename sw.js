@@ -1,5 +1,5 @@
 /* Pre-Trip Inspection service worker: cache the app shell for offline use. */
-const CACHE = 'pretrip-v1';
+const CACHE = 'pretrip-v2';
 const SHELL = [
   './',
   './index.html',
@@ -19,6 +19,11 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   // network first for pages so updates show up, cache fallback offline; cache first for other assets
+  // trucks.txt: always network first (the app adds ?t= and keeps its own offline copy)
+  if (new URL(req.url).pathname.endsWith('/trucks.txt')) {
+    e.respondWith(fetch(req, {cache:'no-store'}).catch(() => caches.match('./trucks.txt')));
+    return;
+  }
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return res; })
       .catch(() => caches.match('./index.html')));
