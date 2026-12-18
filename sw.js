@@ -1,5 +1,5 @@
 /* Pre-Trip Inspection service worker: cache the app shell for offline use. */
-const CACHE = 'pretrip-v3';
+const CACHE = 'pretrip-v4';
 const SHELL = [
   './',
   './index.html',

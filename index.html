@@ -104,6 +104,54 @@
   .hint{color:var(--muted);font-size:16px;margin-top:6px}
   .msg.bad{font-size:22px}
   .hidden{display:none!important}
+  /* in/out-of-service toggles */
+  .truck{grid-template-columns:1fr;gap:10px}
+  .truck .thead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .truck .stt{font-size:20px}
+  .truck .note{grid-column:auto}
+  .tog{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:72px;padding:8px 10px 8px 20px;
+    border-radius:999px;border:3px solid rgba(255,255,255,.55);font-size:22px;font-weight:900;letter-spacing:.5px;cursor:pointer;color:#fff;background:#0b1220;position:relative}
+  .tog .knob{flex:0 0 auto;width:54px;height:54px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0008}
+  .tog .tl{flex:1;text-align:center}
+  .tog.ok{background:#16a34a;color:#f0fdf4}
+  .tog.ok .tl{order:0}.tog.ok .knob{order:1}
+  .tog.down{background:#dc2626;color:#fff}
+  .tog.down .tl{order:1}.tog.down .knob{order:0}
+  .tog.limited{background:#d97706;color:#fffbeb}
+  .tog.limited .tl{order:0}.tog.limited .knob{order:1}
+  .tog.other{background:#334155}
+  .tog.ro{cursor:default}
+  .tog.saving{opacity:.7}
+  .tog:focus-visible{outline:4px solid var(--accent);outline-offset:2px}
+  .ts-msg{font-weight:700;font-size:18px;margin:0 2px 12px;min-height:1.2em}
+  .ts-msg.bad{color:#fca5a5}
+  .ts-msg.ok{color:#86efac}
+  .ts-hint{color:var(--muted);font-size:15px;margin:-4px 2px 12px}
+  .adminbox{margin-top:10px;text-align:center}
+  .adminbox .adminlink{background:none;border:0;color:#93c5fd;font-size:16px;font-weight:700;padding:12px;text-decoration:underline;cursor:pointer}
+  .adminpanel{text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;margin-top:6px}
+  .adminpanel p{color:var(--muted);font-size:15px;margin:0 0 10px}
+  .adminpanel input{font-size:17px;min-height:56px}
+  .adminpanel .arow{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .adminpanel button.ab{flex:1 1 140px;min-height:56px;font-size:18px;font-weight:800;border-radius:12px;border:2px solid #4b5d85;background:#0f1a30;color:var(--text);cursor:pointer}
+  .adminpanel button.ab.primary{background:var(--accent);color:#1c1500;border-color:var(--accent)}
+  .adminstate{font-weight:800;font-size:17px;margin:8px 0 0}
+  .adminstate.ok{color:#86efac}.adminstate.bad{color:#fca5a5}
+  .chips button.out{background:#1f2937;border-color:#374151;color:#9ca3af}
+  .notebox{display:flex;gap:8px;align-items:stretch}
+  .notebox textarea{flex:1;min-height:60px;min-width:0;font-size:18px;padding:8px 10px;background:#0b1220cc;color:var(--text);border-color:rgba(255,255,255,.45)}
+  .notebox .notesave{flex:0 0 auto;min-width:84px;min-height:60px;font-size:18px;font-weight:800;border-radius:10px;border:2px solid rgba(255,255,255,.6);background:#0b1220;color:#fff;cursor:pointer}
+  .notebox .notesave:disabled{opacity:.5}
+  .addphoto{width:100%;min-height:72px;font-size:24px;font-weight:800;border-radius:12px;border:3px solid #4b5d85;background:#0f1a30;color:var(--text);cursor:pointer}
+  .addphoto:disabled{opacity:.5}
+  .thumbs{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+  .thumbs:empty{display:none}
+  .thumb{position:relative;width:104px;height:104px;border-radius:10px;overflow:visible}
+  .thumb img{width:104px;height:104px;object-fit:cover;border-radius:10px;border:2px solid var(--line);display:block}
+  .thumb button{position:absolute;top:-10px;right:-10px;width:40px;height:40px;border-radius:50%;border:2px solid #fff;background:#b91c1c;color:#fff;font-size:22px;font-weight:900;line-height:1;cursor:pointer}
+  .chips button.out .chipno{text-decoration:line-through;text-decoration-thickness:3px;text-decoration-color:#f87171}
+  .chips button.out small{color:#fca5a5;opacity:1}
+  .chips button.out[aria-pressed=true]{background:#4b5563;border-color:#d1d5db;color:#f3f4f6}
 </style>
 </head>
 <body>
@@ -133,7 +181,20 @@
   </section>
 
   <p class="progress" id="progress"></p>
+  <section class="card" id="mileageCard">
+    <label for="mileage">Mileage (odometer) <span class="req">(required)</span></label>
+    <input id="mileage" class="truckin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Odometer miles">
+  </section>
+
   <div id="items"></div>
+
+  <section class="card" id="photoCard">
+    <label>Photos <span class="opt">(optional, up to 3)</span></label>
+    <input id="photoInput" type="file" accept="image/*" capture="environment" class="hidden">
+    <button type="button" class="addphoto" id="addPhoto">📷 Add photo</button>
+    <div class="thumbs" id="photoThumbs"></div>
+    <div class="hint" id="photoHint"></div>
+  </section>
 
   <section class="card">
     <label for="comments">Comments <span class="opt">(optional)</span></label>
@@ -162,10 +223,31 @@
 
 <main id="trucksView" class="hidden">
   <div class="ts-head"><h2>Truck Status</h2><div class="ts-updated" id="tsUpdated">Loading…</div></div>
+  <p class="ts-hint" id="tsHint"></p>
+  <div class="ts-msg" id="tsMsg" role="status" aria-live="polite"></div>
   <div id="truckList"></div>
   <div class="editbox">
     <a href="https://github.com/oroks76/pretrip-inspection/edit/main/trucks.txt" target="_blank" rel="noopener">Edit statuses (Owen/mechanic)</a>
     <p>Edit the lines, tap Commit changes; the board updates in about a minute.</p>
+  </div>
+  <div class="adminbox">
+    <button type="button" class="adminlink" id="adminLink" aria-expanded="false" aria-controls="adminPanel">Admin setup</button>
+    <div class="adminpanel hidden" id="adminPanel">
+      <div id="adminOff">
+        <p>For Owen's and the mechanic's phones only. Paste a GitHub fine-grained token for this repo with Contents: Read and write. It is saved only on this phone.</p>
+        <label for="adminToken">GitHub token</label>
+        <input id="adminToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+        <div class="arow">
+          <button type="button" class="ab primary" id="adminSave">Save and check</button>
+          <button type="button" class="ab" id="adminCancel">Cancel</button>
+        </div>
+      </div>
+      <div id="adminOn" class="hidden">
+        <p>Admin mode is on for this phone. Tap a truck's switch to change it between in service and out of service.</p>
+        <div class="arow"><button type="button" class="ab" id="adminRemove">Remove from this phone</button></div>
+      </div>
+      <div class="adminstate" id="adminState" role="status" aria-live="polite"></div>
+    </div>
   </div>
 </main>
 
@@ -268,8 +350,10 @@ function buildRecord(){
     id: newId(),
     driver: $('driver').value.trim(),
     truck_number: $('truck').value.trim(),
+    mileage: $('mileage').value.trim(),
     driver_id: $('driverId').value.trim(),
     comments: $('comments').value.trim(),
+    photos: photos.length,
     submitted_at: now.toISOString(),
     submitted_central: centralDisplay(now.toISOString()),
     pass, fail, unchecked, items,
@@ -286,8 +370,10 @@ function payload(r){
     submission_id: r.id,
     driver: r.driver,
     'Truck Number': r.truck_number || '',
+    'Mileage': r.mileage || '',
     'Driver ID': r.driver_id || '',
     'Comments': r.comments || '',
+    'Photos': String(r.photos || 0),
     submitted_at: r.submitted_at,
     submitted_central: r.submitted_central,
     result: r.pass + ' pass / ' + r.fail + ' fail' + (r.unchecked ? ' / ' + r.unchecked + ' not marked' : ''),
@@ -303,8 +389,10 @@ function payload(r){
     submission_id: r.id,
     driver: r.driver,
     truck_number: r.truck_number || '',
+    mileage: r.mileage || '',
     driver_id: r.driver_id || '',
     comments: r.comments || '',
+    photos: r.photos || 0,
     submitted_at: r.submitted_at,
     submitted_central: r.submitted_central,
     pass: r.pass, fail: r.fail, unchecked: r.unchecked,
@@ -396,16 +484,44 @@ const STATUS_TEXT = {
   unconfirmed: 'Saved on this phone \u2014 sending not confirmed (not resent automatically, to avoid duplicates)',
 };
 
+/* Photo submissions: wait for the upload. On failure keep the whole form filled so the driver can retry. */
+async function submitWithPhotos(msg){
+  if (navigator.onLine === false) { msg.textContent = 'No connection. Your inspection and photos are still here — try Submit again when back online.'; msg.className = 'msg bad'; return; }
+  const r = buildRecord();
+  const pics = photos.slice();
+  $('submit').disabled = true; msg.textContent = 'Sending with ' + pics.length + ' photo' + (pics.length > 1 ? 's' : '') + '\u2026';
+  let res;
+  try { res = await postInspectionWithPhotos(r, pics); } catch(e) { res = 'network'; }
+  $('submit').disabled = false;
+  if (res === 'sent') {
+    r.status = 'sent';
+    const recent = store.get(K.recent, []); recent.unshift(r); store.set(K.recent, recent.slice(0, 50));
+    markSent(r.id);
+    msg.textContent = '';
+    showConfirm(r);
+    state = {}; renderItems(); renderRecent();
+    $('truck').value = ''; $('mileage').value = ''; $('comments').value = ''; clearPhotos(); renderTruckChips();
+  } else {
+    msg.className = 'msg bad';
+    msg.textContent = res === 'timeout'
+      ? 'Sending took too long, so the photos may not have arrived. Your inspection is still filled in — check with the office before sending again.'
+      : 'Could not send the inspection with photos. Your inspection is still filled in — please tap Submit again.';
+  }
+}
+
 $('submit').addEventListener('click', async () => {
   const driver = $('driver').value.trim();
   const msg = $('msg'); msg.className = 'msg';
   if (!driver) { msg.textContent = 'Enter your name.'; msg.className = 'msg bad'; $('driver').focus(); return; }
   if (!$('truck').value.trim()) { msg.textContent = 'Enter the Truck Number.'; msg.className = 'msg bad'; $('truck').classList.add('bad');
     $('truck').scrollIntoView({behavior:'smooth', block:'center'}); $('truck').focus({preventScroll:true}); return; }
+  if (!$('mileage').value.trim()) { msg.textContent = 'Enter the Mileage.'; msg.className = 'msg bad'; $('mileage').classList.add('bad');
+    $('mileage').scrollIntoView({behavior:'smooth', block:'center'}); $('mileage').focus({preventScroll:true}); return; }
   const missing = ITEMS.filter(n => !(state[n] && state[n].result));
   if (missing.length) { msg.textContent = 'Mark Pass or Fail for: ' + missing.join(', '); msg.className = 'msg bad';
     const idx = ITEMS.indexOf(missing[0]); document.querySelector('.item[data-i="' + idx + '"]').scrollIntoView({behavior:'smooth', block:'center'}); return; }
   store.set(K.driver, driver);
+  if (photos.length && SUBMIT_MODE === 'formsubmit') { await submitWithPhotos(msg); return; }
   const r = buildRecord();
   // save locally first
   const recent = store.get(K.recent, []); recent.unshift(r); store.set(K.recent, recent.slice(0, 50));
@@ -421,7 +537,7 @@ $('submit').addEventListener('click', async () => {
   $('submit').disabled = false;
   showConfirm(r);
   state = {}; renderItems(); renderRecent();
-  $('truck').value = ''; $('comments').value = ''; renderTruckChips();
+  $('truck').value = ''; $('mileage').value = ''; $('comments').value = ''; renderTruckChips();
   if (SUBMIT_MODE !== 'hold' && r.status === 'sending') {
     sendQueued(r.id).then(res => {
       r.status = res === 'sent' ? 'sent' : res === 'network' ? 'queued' : 'unconfirmed';
@@ -441,6 +557,7 @@ function showConfirm(r){
   $('cSummary').innerHTML = '<div><span>Driver</span><b>' + esc(r.driver) + '</b></div>' +
     (r.driver_id ? '<div><span>Driver ID</span><b>' + esc(r.driver_id) + '</b></div>' : '') +
     '<div><span>Truck Number</span><b>' + esc(r.truck_number || '—') + '</b></div>' +
+    (r.mileage ? '<div><span>Mileage</span><b>' + esc(r.mileage) + '</b></div>' : '') +
     '<div><span>Submitted</span><b>' + esc(r.submitted_central) + '</b></div>' +
     (r.comments ? '<div style="display:block"><span>Comments</span><div style="white-space:pre-wrap;font-weight:700;margin-top:4px">' + esc(r.comments) + '</div></div>' : '') +
     ITEMS.map(n => { const it = r.items[n]; const f = it.result === 'fail';
@@ -487,13 +604,105 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) flus
 })();
 renderItems(); renderRecent(); updateNet(); flushQueue();
 
+
+/* ---------- photos (optional, up to 3) ----------
+   Photos are compressed on the phone (JPEG, ~1600 px long side, quality ~0.75).
+   FormSubmit only delivers files sent as multipart FormData to the non-ajax endpoint
+   https://formsubmit.co/<address>; the /ajax JSON endpoint drops files (tested Dec 18, 2026).
+   Inspections without photos keep using the /ajax JSON endpoint exactly as before. */
+const PHOTO_MAX = 3, PHOTO_LONG_SIDE = 1600, PHOTO_QUALITY = 0.75;
+const SUBMIT_FILES_ENDPOINT = SUBMIT_ENDPOINT.replace('/ajax/', '/');
+let photos = []; // {blob, url, name}
+function renderPhotos(){
+  $('photoThumbs').innerHTML = photos.map((p, i) => '<div class="thumb"><img src="' + p.url + '" alt="Photo ' + (i + 1) + '">' +
+    '<button type="button" data-rm="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button></div>').join('');
+  $('addPhoto').disabled = photos.length >= PHOTO_MAX;
+  $('addPhoto').textContent = photos.length >= PHOTO_MAX ? '📷 3 photos added' : '📷 Add photo';
+  const kb = photos.reduce((a, p) => a + p.blob.size, 0) / 1024;
+  $('photoHint').textContent = photos.length ? photos.length + ' photo' + (photos.length > 1 ? 's' : '') + ' · ' + Math.round(kb) + ' KB total' : '';
+}
+function clearPhotos(){ photos.forEach(p => { try { URL.revokeObjectURL(p.url); } catch(e){} }); photos = []; renderPhotos(); if ($('photoInput')) $('photoInput').value = ''; }
+$('addPhoto').addEventListener('click', () => { if (photos.length < PHOTO_MAX) $('photoInput').click(); });
+$('photoThumbs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-rm]'); if (!b) return;
+  const i = +b.dataset.rm; const p = photos[i]; if (!p) return;
+  try { URL.revokeObjectURL(p.url); } catch(e){}
+  photos.splice(i, 1); renderPhotos();
+});
+function loadImage(file){
+  return new Promise((resolve, reject) => {
+    if (window.createImageBitmap) {
+      createImageBitmap(file, {imageOrientation: 'from-image'}).then(resolve, () => loadViaImg(file).then(resolve, reject));
+    } else loadViaImg(file).then(resolve, reject);
+  });
+}
+function loadViaImg(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => { resolve(img); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+    img.src = url;
+  });
+}
+async function compressPhoto(file){
+  const img = await loadImage(file);
+  const w0 = img.width || img.naturalWidth, h0 = img.height || img.naturalHeight;
+  const scale = Math.min(1, PHOTO_LONG_SIDE / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * scale)), h = Math.max(1, Math.round(h0 * scale));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+  if (img.close) try { img.close(); } catch(e){}
+  const toBlob = q => new Promise(res => c.toBlob(res, 'image/jpeg', q));
+  let blob = await toBlob(PHOTO_QUALITY);
+  if (blob && blob.size > 900 * 1024) blob = await toBlob(0.6); // keep each photo well under 1 MB
+  if (!blob) throw new Error('encode');
+  return blob;
+}
+$('photoInput').addEventListener('change', async () => {
+  const f = $('photoInput').files && $('photoInput').files[0];
+  $('photoInput').value = '';
+  if (!f || photos.length >= PHOTO_MAX) return;
+  $('photoHint').textContent = 'Preparing photo…';
+  try {
+    const blob = await compressPhoto(f);
+    photos.push({blob, url: URL.createObjectURL(blob), name: 'photo-' + Date.now().toString(36) + '-' + (photos.length + 1) + '.jpg'});
+    renderPhotos();
+  } catch(e) {
+    renderPhotos();
+    $('photoHint').textContent = 'Could not use that photo. Please try another one.';
+  }
+});
+/* Multipart send for inspections with photos. Returns same codes as postInspection. */
+async function postInspectionWithPhotos(r, pics){
+  if (SUBMIT_MODE !== 'formsubmit' || !SUBMIT_FILES_ENDPOINT) return 'rejected';
+  const fd = new FormData();
+  const body = payload(r);
+  Object.keys(body).forEach(k => fd.append(k, body[k]));
+  pics.forEach((p, i) => fd.append(i === 0 ? 'attachment' : 'attachment' + (i + 1), p.blob, p.name));
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let timedOut = false;
+  const timer = ctrl ? setTimeout(() => { timedOut = true; ctrl.abort(); }, POST_TIMEOUT_MS) : null;
+  try {
+    const res = await fetch(SUBMIT_FILES_ENDPOINT, {method:'POST', body: fd, signal: ctrl ? ctrl.signal : undefined});
+    const text = await res.text();
+    window.__lastSubmitResponse = {status: res.status, body: text.slice(0, 200)};
+    // the non-ajax endpoint answers with an HTML page; a normal 2xx/3xx means it was accepted
+    if (res.status >= 200 && res.status < 400) return /FormSubmit will not work|Make sure you open this page/i.test(text) ? 'rejected' : 'sent';
+    return 'rejected';
+  } catch(e) {
+    return timedOut ? 'timeout' : 'network';
+  } finally { if (timer) clearTimeout(timer); }
+}
+
 /* ---------- truck number chips (from trucks.txt) ---------- */
 function renderTruckChips(){
   const c = store.get(TK, null);
   const trucks = c ? parseTrucks(c.text) : [];
   const cur = $('truck').value.trim();
-  $('truckChips').innerHTML = trucks.map(t => '<button type="button" data-no="' + esc(t.no) + '" aria-pressed="' + (t.no === cur) + '">' + esc(t.no) +
-    (t.status && t.status !== 'IN SERVICE' ? '<small>' + esc(t.status) + '</small>' : '') + '</button>').join('');
+  $('truckChips').innerHTML = trucks.map(t => { const out = truckClass(t.status) === 'down';
+    return '<button type="button" data-no="' + esc(t.no) + '" class="' + (out ? 'out' : '') + '" aria-pressed="' + (t.no === cur) + '"' +
+    (out ? ' aria-label="Truck ' + esc(t.no) + ', out of service"' : '') + '><span class="chipno">' + esc(t.no) + '</span>' +
+    (out ? '<small>OUT</small>' : (t.status && t.status !== 'IN SERVICE' ? '<small>' + esc(t.status) + '</small>' : '')) + '</button>'; }).join('');
 }
 $('truckChips').addEventListener('click', e => {
   const b = e.target.closest('button[data-no]'); if (!b) return;
@@ -501,9 +710,10 @@ $('truckChips').addEventListener('click', e => {
   renderTruckChips();
 });
 $('truck').addEventListener('input', () => { $('truck').classList.remove('bad'); renderTruckChips(); });
+$('mileage').addEventListener('input', () => { const m = $('mileage'); const v = m.value.replace(/\D+/g, ''); if (v !== m.value) m.value = v; m.classList.remove('bad'); });
 
 /* ---------- tabs + Truck Status board (data: ./trucks.txt) ---------- */
-const TRUCKS_REFRESH_MS = 5 * 60 * 1000;
+const TRUCKS_REFRESH_MS = 60 * 1000; // poll every minute while the app is visible
 const TK = 'pti.trucks';
 let currentTab = 'inspection';
 function showTab(t){
@@ -539,15 +749,29 @@ function renderTrucks(offline){
   const list = $('truckList');
   if (!c) { list.innerHTML = '<p class="note">Truck status not available' + (offline ? ' (offline)' : '') + '.</p>'; $('tsUpdated').textContent = offline ? 'offline' : ''; return; }
   const trucks = parseTrucks(c.text);
-  list.innerHTML = trucks.length ? trucks.map(t =>
-    '<div class="truck ' + truckClass(t.status) + '"><span class="no">Truck ' + esc(t.no) + '</span><span class="stt">' + esc(t.status) + '</span>' +
-    (t.note ? '<span class="note">' + esc(t.note) + '</span>' : '') + '</div>').join('')
+  const admin = isAdmin();
+  list.innerHTML = trucks.length ? trucks.map(t => { const cls = truckClass(t.status);
+    const label = cls === 'down' ? 'OUT OF SERVICE' : cls === 'limited' ? 'LIMITED' : cls === 'ok' ? 'IN SERVICE' : t.status;
+    const next = cls === 'down' ? 'in service' : 'out of service';
+    return '<div class="truck ' + cls + '"><div class="thead"><span class="no">Truck ' + esc(t.no) + '</span>' +
+    (cls === 'limited' || cls === 'other' ? '<span class="stt">' + esc(t.status) + '</span>' : '') + '</div>' +
+    '<button type="button" class="tog ' + cls + (admin ? '' : ' ro') + (savingTrucks.has(t.no) ? ' saving' : '') + '" data-no="' + esc(t.no) + '"' +
+    ' aria-pressed="' + (cls !== 'down') + '" aria-label="Truck ' + esc(t.no) + ': ' + esc(label) + (admin ? '. Tap to mark ' + next + '.' : '') + '">' +
+    '<span class="knob" aria-hidden="true"></span><span class="tl">' + esc(label) + (savingTrucks.has(t.no) ? ' …' : '') + '</span></button>' + noteHtml(t, admin) + '</div>'; }).join('')
     : '<div class="card" style="text-align:center;font-size:22px;font-weight:700;padding:28px 14px">No truck statuses posted yet</div>';
   const u = $('tsUpdated');
   u.className = 'ts-updated' + (offline ? ' off' : '');
   u.textContent = (offline ? 'offline — last update ' : 'Updated ') + shortTime(c.at);
+  $('tsHint').textContent = isAdmin() ? 'Admin phone: tap a switch to change a truck.' : '';
+  restoreNoteFocus();
 }
 let trucksLoading = false;
+let pendingTruckText = null; // latest fetched text held back while saving or typing
+function applyPendingTrucks(){
+  if (pendingTruckText == null || savingTrucks.size || noteBusy()) return;
+  store.set(TK, {text: pendingTruckText, at: Date.now()}); pendingTruckText = null;
+  renderTrucks(false); renderTruckChips();
+}
 async function loadTrucks(){
   if (trucksLoading) return;
   trucksLoading = true;
@@ -556,21 +780,293 @@ async function loadTrucks(){
     if (navigator.onLine === false) throw new Error('offline');
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
-    const res = await fetch('./trucks.txt?t=' + Date.now(), {cache:'no-store', signal: ctrl ? ctrl.signal : undefined});
-    if (timer) clearTimeout(timer);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const text = await res.text();
+    let text;
+    const tok = adminToken();
+    if (tok) {
+      // admin phone: read straight from GitHub so changes show instantly (no Pages rebuild delay)
+      try {
+        const f = await ghGetFile(tok, ctrl ? ctrl.signal : undefined);
+        text = f.text;
+      } catch(e) {
+        if (e && (e.status === 401 || e.status === 403 || e.status === 404)) { adminInvalid(e.status); }
+        text = null;
+      }
+    }
+    if (text == null) {
+      const res = await fetch('./trucks.txt?t=' + Date.now(), {cache:'no-store', signal: ctrl ? ctrl.signal : undefined});
+      if (timer) clearTimeout(timer);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      text = await res.text();
+    } else if (timer) clearTimeout(timer);
     if (/^\s*<(!doctype|html)/i.test(text)) throw new Error('not text');
+    if (savingTrucks.size) { pendingTruckText = text; return; } // don't overwrite an optimistic change mid-save
     store.set(TK, {text, at: Date.now()});
-    renderTrucks(false); renderTruckChips();
+    renderTruckChips();
+    if (noteBusy()) { pendingTruckText = text; $('tsUpdated').textContent = 'Updated ' + shortTime(Date.now()); return; } // admin is typing a note
+    pendingTruckText = null;
+    renderTrucks(false);
   } catch(e) {
     renderTrucks(true);
   } finally { trucksLoading = false; }
 }
 setInterval(() => { if (!document.hidden) loadTrucks(); }, TRUCKS_REFRESH_MS);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && currentTab === 'trucks') loadTrucks(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadTrucks(); });
 window.addEventListener('online', () => loadTrucks());
 window.addEventListener('offline', () => renderTrucks(true));
+
+
+/* ---------- admin toggles: in service / out of service (writes trucks.txt on GitHub) ----------
+   The GitHub token is entered once per admin phone and kept only in that phone's localStorage.
+   No token is ever stored in this source code. */
+const GH_API = 'https://api.github.com/repos/oroks76/pretrip-inspection/contents/trucks.txt';
+const AK = 'pti.adminToken';
+const savingTrucks = new Set();
+function adminToken(){ const t = store.get(AK, ''); return typeof t === 'string' && t ? t : ''; }
+function isAdmin(){ return !!adminToken(); }
+function ghHeaders(tok){ return {'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}; }
+function b64decode(b){ const bin = atob(String(b).replace(/\s/g, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
+function b64encode(s){ const u = new TextEncoder().encode(s); let bin = ''; u.forEach(x => bin += String.fromCharCode(x)); return btoa(bin); }
+function ghErr(status, msg){ const e = new Error(msg || ('HTTP ' + status)); e.status = status; return e; }
+async function ghGetFile(tok, signal){
+  const res = await fetch(GH_API + '?ref=main&t=' + Date.now(), {headers: ghHeaders(tok), cache: 'no-store', signal});
+  if (!res.ok) throw ghErr(res.status);
+  const j = await res.json();
+  return {text: b64decode(j.content || ''), sha: j.sha};
+}
+async function ghPutFile(tok, text, sha, message){
+  const res = await fetch(GH_API, {method: 'PUT', headers: Object.assign({'Content-Type': 'application/json'}, ghHeaders(tok)),
+    body: JSON.stringify({message, content: b64encode(text), sha, branch: 'main'})});
+  if (!res.ok) { let m = ''; try { m = (await res.json()).message || ''; } catch(e){} throw ghErr(res.status, m); }
+  return res.json();
+}
+function adminInvalid(status){
+  tsMessage('The admin token on this phone no longer works (' + status + '). Open Admin setup to add a new one.', 'bad');
+}
+function tsMessage(text, kind){
+  const m = $('tsMsg'); m.className = 'ts-msg' + (kind ? ' ' + kind : ''); m.textContent = text || '';
+}
+
+/* Change one truck's status line, keeping its number, note, comments and line endings. */
+function setTruckStatusInText(text, no, newStatus){
+  let found = false;
+  const out = text.split('\n').map(line => {
+    const cr = line.endsWith('\r') ? '\r' : '';
+    const body = cr ? line.slice(0, -1) : line;
+    const t = body.trim();
+    if (!t || t.startsWith('#')) return line;
+    const parts = body.split('|');
+    if (parts[0].trim() !== no) return line;
+    found = true;
+    const rest = parts.length > 2 ? ' |' + parts.slice(2).join('|') : (parts.length === 2 && /\|\s*$/.test(body) ? ' |' : '');
+    const lead = (body.match(/^\s*/) || [''])[0];
+    return lead + parts[0].trim() + ' | ' + newStatus + rest + cr;
+  });
+  if (!found) throw ghErr(0, 'Truck ' + no + ' is not in trucks.txt');
+  return out.join('\n');
+}
+function isConflict(e){ return e && (e.status === 409 || (e.status === 422 && /sha|does not match|is at/i.test(e.message || ''))); }
+
+$('truckList').addEventListener('click', e => {
+  const b = e.target.closest('button.tog'); if (!b) return;
+  const no = b.dataset.no;
+  if (!isAdmin()) { tsMessage('Only admin phones can change truck status.', ''); return; }
+  flipTruck(no);
+});
+
+async function flipTruck(no){
+  if (savingTrucks.has(no)) return;
+  const tok = adminToken(); if (!tok) return;
+  if (navigator.onLine === false) { tsMessage('Offline — connect to the internet to change truck status.', 'bad'); return; }
+  const before = store.get(TK, null);
+  const cur = before ? parseTrucks(before.text).find(t => t.no === no) : null;
+  if (!cur) return;
+  const newStatus = truckClass(cur.status) === 'down' ? 'IN SERVICE' : 'DOWN'; // LIMITED -> DOWN
+  savingTrucks.add(no);
+  tsMessage('Saving Truck ' + no + '…', '');
+  // optimistic update
+  try {
+    if (before) { store.set(TK, {text: setTruckStatusInText(before.text, no, newStatus), at: before.at}); renderTrucks(false); renderTruckChips(); }
+  } catch(e) { savingTrucks.delete(no); tsMessage(e.message, 'bad'); return; }
+  let saved = null, err = null;
+  for (let attempt = 0; attempt < 2 && !saved; attempt++) {
+    try {
+      const f = await ghGetFile(tok);
+      const next = setTruckStatusInText(f.text, no, newStatus);
+      if (next !== f.text) await ghPutFile(tok, next, f.sha, 'Truck ' + no + ' -> ' + newStatus + ' (app)');
+      saved = next;
+    } catch(e) {
+      err = e;
+      if (!(isConflict(e) && attempt === 0)) break;
+    }
+  }
+  savingTrucks.delete(no);
+  if (saved != null) pendingTruckText = null;
+  if (saved != null) {
+    // keep any other trucks' latest state from the file we just wrote
+    store.set(TK, {text: saved, at: Date.now()});
+    tsMessage('Truck ' + no + ' saved as ' + (newStatus === 'DOWN' ? 'OUT OF SERVICE' : 'IN SERVICE') + '. Other phones update within about a minute.', 'ok');
+  } else {
+    if (before) store.set(TK, before); // roll back
+    let why = err && err.message ? err.message : 'unknown error';
+    if (err && err.status === 401) why = 'the admin token is invalid or expired';
+    else if (err && (err.status === 403 || err.status === 404)) why = 'the admin token does not have write access';
+    else if (err && isConflict(err)) why = 'someone else changed the list at the same time';
+    else if (err && !err.status) why = 'network error';
+    tsMessage('Could not save Truck ' + no + ': ' + why + '. Change undone.', 'bad');
+    if (err && (err.status === 401)) {}
+  }
+  renderTrucks(navigator.onLine === false); renderTruckChips();
+  setTimeout(applyPendingTrucks, 0);
+}
+
+
+/* ---------- truck notes (third field of trucks.txt); only admin phones can edit ---------- */
+const noteDrafts = {};   // truck no -> text typed but not saved yet
+const noteSaving = new Set();
+let noteFocusNo = null;
+function cleanNote(s){ return String(s == null ? '' : s).replace(/[\r\n|]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function noteBusy(){
+  const a = document.activeElement;
+  if (a && a.classList && a.classList.contains('notein')) return true;
+  return Object.keys(noteDrafts).length > 0 || noteSaving.size > 0;
+}
+function noteHtml(t, admin){
+  if (!admin) return t.note ? '<span class="note">' + esc(t.note) + '</span>' : '';
+  const v = (t.no in noteDrafts) ? noteDrafts[t.no] : t.note;
+  const dirty = (t.no in noteDrafts) && cleanNote(noteDrafts[t.no]) !== cleanNote(t.note);
+  return '<div class="notebox"><textarea class="notein" rows="2" data-no="' + esc(t.no) + '" aria-label="Note for truck ' + esc(t.no) + '" placeholder="Note (optional), e.g. why out of service">' + esc(v) + '</textarea>' +
+    '<button type="button" class="notesave" data-no="' + esc(t.no) + '"' + (dirty && !noteSaving.has(t.no) ? '' : ' disabled') + '>' + (noteSaving.has(t.no) ? '…' : 'Save') + '</button></div>';
+}
+function restoreNoteFocus(){
+  if (!noteFocusNo) return;
+  const el = document.querySelector('textarea.notein[data-no="' + CSS.escape(noteFocusNo) + '"]');
+  if (el && document.activeElement !== el) { el.focus({preventScroll:true}); const n = el.value.length; try { el.setSelectionRange(n, n); } catch(e){} }
+}
+function setNoteSaveButton(no){
+  const btn = document.querySelector('button.notesave[data-no="' + CSS.escape(no) + '"]');
+  const ta = document.querySelector('textarea.notein[data-no="' + CSS.escape(no) + '"]');
+  if (!btn || !ta) return;
+  const c = store.get(TK, null); const cur = c ? parseTrucks(c.text).find(t => t.no === no) : null;
+  btn.disabled = noteSaving.has(no) || cleanNote(ta.value) === cleanNote(cur ? cur.note : '');
+}
+$('truckList').addEventListener('input', e => {
+  const ta = e.target.closest('textarea.notein'); if (!ta) return;
+  noteDrafts[ta.dataset.no] = ta.value; setNoteSaveButton(ta.dataset.no);
+});
+$('truckList').addEventListener('focusin', e => { const ta = e.target.closest('textarea.notein'); if (ta) noteFocusNo = ta.dataset.no; });
+$('truckList').addEventListener('focusout', e => {
+  const ta = e.target.closest('textarea.notein'); if (!ta) return;
+  const no = ta.dataset.no; noteFocusNo = null;
+  if (e.relatedTarget && e.relatedTarget.classList && e.relatedTarget.classList.contains('notesave') && e.relatedTarget.dataset.no === no) return; // the Save click handles it
+  saveNote(no);
+});
+$('truckList').addEventListener('click', e => {
+  const b = e.target.closest('button.notesave'); if (!b) return;
+  saveNote(b.dataset.no);
+});
+function setTruckNoteInText(text, no, note){
+  let found = false;
+  const out = text.split('\n').map(line => {
+    const cr = line.endsWith('\r') ? '\r' : '';
+    const body = cr ? line.slice(0, -1) : line;
+    const t = body.trim();
+    if (!t || t.startsWith('#')) return line;
+    const parts = body.split('|');
+    if (parts[0].trim() !== no) return line;
+    found = true;
+    const status = parts.length > 1 ? parts[1].trim() : '';
+    const lead = (body.match(/^\s*/) || [''])[0];
+    return lead + parts[0].trim() + ' | ' + status + ' |' + (note ? ' ' + note : '') + cr;
+  });
+  if (!found) throw ghErr(0, 'Truck ' + no + ' is not in trucks.txt');
+  return out.join('\n');
+}
+async function saveNote(no){
+  if (!isAdmin() || noteSaving.has(no)) return;
+  const ta = document.querySelector('textarea.notein[data-no="' + CSS.escape(no) + '"]');
+  const raw = (no in noteDrafts) ? noteDrafts[no] : (ta ? ta.value : null);
+  if (raw == null) return;
+  const note = cleanNote(raw);
+  const c = store.get(TK, null);
+  const cur = c ? parseTrucks(c.text).find(t => t.no === no) : null;
+  if (!cur || cleanNote(cur.note) === note) { delete noteDrafts[no]; if (ta && ta.value !== note) ta.value = note; setNoteSaveButton(no); setTimeout(applyPendingTrucks, 0); return; }
+  if (navigator.onLine === false) { tsMessage('Offline — connect to the internet to save the note.', 'bad'); return; }
+  const tok = adminToken();
+  noteSaving.add(no); savingTrucks.add('note:' + no);
+  tsMessage('Saving note for Truck ' + no + '…', '');
+  let saved = null, err = null;
+  for (let attempt = 0; attempt < 2 && saved == null; attempt++) {
+    try {
+      const f = await ghGetFile(tok);
+      const next = setTruckNoteInText(f.text, no, note);
+      if (next !== f.text) await ghPutFile(tok, next, f.sha, 'Truck ' + no + ' note (app)');
+      saved = next;
+    } catch(e) { err = e; if (!(isConflict(e) && attempt === 0)) break; }
+  }
+  noteSaving.delete(no); savingTrucks.delete('note:' + no);
+  if (saved != null) {
+    delete noteDrafts[no]; pendingTruckText = null;
+    store.set(TK, {text: saved, at: Date.now()});
+    tsMessage('Note for Truck ' + no + ' saved. Other phones update within about a minute.', 'ok');
+  } else {
+    let why = err && err.message ? err.message : 'unknown error';
+    if (err && err.status === 401) why = 'the admin token is invalid or expired';
+    else if (err && (err.status === 403 || err.status === 404)) why = 'the admin token does not have write access';
+    else if (err && isConflict(err)) why = 'someone else changed the list at the same time';
+    else if (err && !err.status) why = 'network error';
+    tsMessage('Could not save the note for Truck ' + no + ': ' + why + '. Your text is still in the box.', 'bad');
+  }
+  renderTrucks(navigator.onLine === false);
+  setTimeout(applyPendingTrucks, 0);
+}
+
+/* admin setup panel */
+function renderAdminPanel(){
+  const on = isAdmin();
+  $('adminOn').classList.toggle('hidden', !on);
+  $('adminOff').classList.toggle('hidden', on);
+}
+$('adminLink').addEventListener('click', () => {
+  const p = $('adminPanel'); const open = p.classList.contains('hidden');
+  p.classList.toggle('hidden', !open);
+  $('adminLink').setAttribute('aria-expanded', String(open));
+  $('adminState').textContent = ''; $('adminState').className = 'adminstate';
+  renderAdminPanel();
+  if (open && !isAdmin()) $('adminToken').focus();
+});
+$('adminCancel').addEventListener('click', () => { $('adminPanel').classList.add('hidden'); $('adminLink').setAttribute('aria-expanded', 'false'); $('adminToken').value = ''; });
+$('adminSave').addEventListener('click', async () => {
+  const tok = $('adminToken').value.trim();
+  const st = $('adminState'); st.className = 'adminstate';
+  if (!tok) { st.textContent = 'Paste the token first.'; st.className = 'adminstate bad'; return; }
+  st.textContent = 'Checking…';
+  $('adminSave').disabled = true;
+  try {
+    const f = await ghGetFile(tok); // read access?
+    // write access check without changing anything: a PUT with a wrong sha is refused with 409 only if writing is allowed
+    let canWrite = false;
+    try { await ghPutFile(tok, f.text, '0000000000000000000000000000000000000000', 'admin check (no change)'); canWrite = true; }
+    catch(e) { if (isConflict(e)) canWrite = true; else throw e; }
+    if (!canWrite) throw ghErr(403);
+    store.set(AK, tok);
+    $('adminToken').value = '';
+    st.textContent = 'This phone can change truck status'; st.className = 'adminstate ok';
+    renderAdminPanel(); renderTrucks(false); loadTrucks();
+  } catch(e) {
+    let why = 'Could not check the token (network error). Try again.';
+    if (e && e.status === 401) why = 'GitHub did not accept this token. Check that it was copied completely.';
+    else if (e && (e.status === 403 || e.status === 404)) why = 'This token cannot change files in pretrip-inspection. It needs Contents: Read and write on that repository.';
+    else if (e && e.status) why = 'GitHub answered with error ' + e.status + '. Try again.';
+    st.textContent = why; st.className = 'adminstate bad';
+  } finally { $('adminSave').disabled = false; }
+});
+$('adminRemove').addEventListener('click', () => {
+  try { localStorage.removeItem(AK); } catch(e){}
+  $('adminToken').value = '';
+  const st = $('adminState'); st.textContent = 'Removed. This phone can no longer change truck status.'; st.className = 'adminstate';
+  renderAdminPanel(); renderTrucks(false); loadTrucks();
+});
+renderAdminPanel();
 loadTrucks();
 
 if ('serviceWorker' in navigator) {

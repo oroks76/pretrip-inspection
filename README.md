@@ -73,3 +73,18 @@ The app loads `trucks.txt` from the network when it opens, every 5 minutes while
 - `trucks.txt` – Truck Status board data (edit on GitHub)
 - `.nojekyll` – serve files as-is on GitHub Pages
 
+- **Mileage (odometer)** (required) – added Dec 18, 2026. Number field (digits only) at the top of the checklist, just above "Transmission light". Cleared after each submit. Sent as `Mileage` in the email body and as `mileage` in `payload_json`. The subject format is unchanged.
+
+## Truck Status toggles, notes and admin phones (Dec 18, 2026)
+- Each truck card on **Truck Status** has a big switch: green **IN SERVICE**, red **OUT OF SERVICE** (file value `DOWN`). Amber **LIMITED** is shown as-is; tapping it (admin) sets `DOWN`. Toggling keeps the note.
+- Under each switch is a short **note** (third field of `trucks.txt`). Admin phones get a text box and **Save** (also saves when leaving the box); newlines and `|` are removed. Other phones see the note as plain text, or nothing if empty.
+- Only **admin phones** can change status or notes. Everyone else sees the colors; tapping a switch says "Only admin phones can change truck status."
+- **Admin setup** (small link at the bottom of Truck Status): paste a GitHub fine-grained token limited to this repo with Contents: Read and write. The app checks it (read, then a PUT with a deliberately wrong sha, which returns 409 only if writing is allowed and changes nothing). The token is saved only in that phone's localStorage (`pti.adminToken`). **Remove from this phone** deletes it. No token is in the source.
+- Saves use `PUT /repos/oroks76/pretrip-inspection/contents/trucks.txt` with the current sha; commit messages like `Truck 24903 -> DOWN (app)` or `Truck 24903 note (app)`. The UI updates right away; on a sha conflict it re-reads and retries once; on failure it rolls back (toggles) or keeps the typed text (notes) and shows an error.
+- Admin phones read `trucks.txt` through the GitHub API (instant). Other phones read the Pages copy with a cache-busting query every 60 s while visible (and when returning to the app), so changes arrive within about a minute plus the Pages rebuild. The service worker fetches `trucks.txt` network-first.
+- A refresh never overwrites a note an admin is typing or a change being saved.
+- On the Inspection tab, OUT (DOWN) truck chips are gray, marked **OUT**, with the number struck through. They stay tappable and never block submit.
+- **Photos** (optional, up to 3) – added Dec 18, 2026. A big **📷 Add photo** button just above Comments uses `<input type="file" accept="image/*" capture="environment">`. Thumbnails have an × to remove/retake. Each photo is compressed on the phone to JPEG, max 1600 px on the long side, quality 0.75 (re-encoded at 0.6 if still over 900 KB), so each is well under 1 MB.
+  - FormSubmit file delivery (tested Dec 18, 2026): the `/ajax/` endpoint accepts the submission but **drops files**, even with multipart FormData. Files arrive only when posted as multipart FormData to the non-ajax endpoint `https://formsubmit.co/oo.311+pretrip@mail.grokbot.com`. They arrive as **email attachments** with their filenames. Several files must use different field names (`attachment`, `attachment2`, `attachment3`); repeating `attachment` keeps only the last file. The non-ajax endpoint answers with an HTML page (HTTP 200) and allows CORS.
+  - Inspections with photos use that multipart endpoint and wait for the result. If it fails, a message is shown and the form (including photos) stays filled for retry. Inspections without photos still use the `/ajax/` JSON endpoint as before.
+  - Every submission now also has `Photos` (count) in the email body and `photos` in `payload_json`.
