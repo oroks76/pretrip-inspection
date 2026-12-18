@@ -9,7 +9,7 @@
 # Lines starting with # are comments and are not shown.
 # To add a truck, copy the example below, remove the # at the start, and change it:
 # 12 | DOWN | until Friday
-24903 | DOWN |
+24903 | IN SERVICE |
 21901 | IN SERVICE |
 20902 | IN SERVICE |
 22902 | IN SERVICE |
