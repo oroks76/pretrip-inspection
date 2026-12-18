@@ -86,6 +86,19 @@
   .editbox{margin-top:26px;text-align:center}
   .editbox a{display:inline-block;color:#93c5fd;font-size:17px;font-weight:700;padding:12px}
   .editbox p{color:var(--muted);font-size:15px;margin:0}
+  .req{color:#fca5a5;font-size:15px}
+  .opt{color:var(--muted);font-size:15px;font-weight:600}
+  input.truckin{font-size:30px;font-weight:800;letter-spacing:1px}
+  input.bad{border-color:#ef4444!important}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .chips:empty{display:none}
+  .chips button{min-height:64px;min-width:96px;padding:8px 18px;font-size:24px;font-weight:800;border-radius:12px;border:3px solid #4b5d85;background:#0f1a30;color:var(--text);cursor:pointer}
+  .chips button[aria-pressed=true]{background:var(--accent);border-color:#fef08a;color:#1c1500}
+  .chips button small{display:block;font-size:13px;font-weight:700;opacity:.85}
+  textarea{width:100%;min-height:150px;font:inherit;font-size:21px;line-height:1.35;padding:14px;border-radius:10px;border:2px solid #4b5d85;background:#0b1220;color:var(--text);resize:vertical}
+  textarea:focus{outline:3px solid var(--accent);border-color:var(--accent)}
+  .hint{color:var(--muted);font-size:16px;margin-top:6px}
+  .msg.bad{font-size:22px}
   .hidden{display:none!important}
 </style>
 </head>
@@ -105,11 +118,26 @@
   <section class="card">
     <label for="driver">Driver name</label>
     <input id="driver" type="text" autocomplete="name" autocapitalize="words" placeholder="Your name">
+    <label for="truck" style="margin-top:14px">Truck Number <span class="req">(required)</span></label>
+    <input id="truck" class="truckin" type="text" inputmode="numeric" autocomplete="off" placeholder="Truck number">
+    <div class="chips" id="truckChips" aria-label="Trucks on the Truck Status list"></div>
     <div class="clock">Date &amp; time (saved at submit): <b id="now">—</b></div>
   </section>
 
   <p class="progress" id="progress"></p>
   <div id="items"></div>
+
+  <section class="card">
+    <label for="fixedBy">Fixed By <span class="opt">(optional)</span></label>
+    <input id="fixedBy" type="text" autocomplete="off" autocapitalize="words" placeholder="Name of person who fixed it">
+    <div class="hint">Leave blank if no repair was needed</div>
+  </section>
+
+  <section class="card">
+    <label for="comments">Comments <span class="opt">(optional)</span></label>
+    <textarea id="comments" rows="5" placeholder="Anything about the truck or anything else (optional)"></textarea>
+    <div class="hint">Anything about the truck or anything else (optional)</div>
+  </section>
 
   <button class="submit" id="submit" type="button">Submit inspection</button>
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
@@ -235,6 +263,9 @@ function buildRecord(){
   return {
     id: newId(),
     driver: $('driver').value.trim(),
+    truck_number: $('truck').value.trim(),
+    fixed_by: $('fixedBy').value.trim(),
+    comments: $('comments').value.trim(),
     submitted_at: now.toISOString(),
     submitted_central: centralDisplay(now.toISOString()),
     pass, fail, unchecked, items,
@@ -245,11 +276,14 @@ function buildRecord(){
 /* FormSubmit-style JSON body */
 function payload(r){
   const body = {
-    _subject: 'PTI | ' + r.driver + ' | ' + r.submitted_central + ' | ' + r.fail + ' fail',
+    _subject: 'PTI | ' + r.driver + ' | Truck ' + (r.truck_number || '') + ' | ' + r.submitted_central + ' | ' + r.fail + ' fail',
     _template: 'table',
     _captcha: 'false',
     submission_id: r.id,
     driver: r.driver,
+    'Truck Number': r.truck_number || '',
+    'Fixed By': r.fixed_by || '',
+    'Comments': r.comments || '',
     submitted_at: r.submitted_at,
     submitted_central: r.submitted_central,
     result: r.pass + ' pass / ' + r.fail + ' fail' + (r.unchecked ? ' / ' + r.unchecked + ' not marked' : ''),
@@ -264,6 +298,9 @@ function payload(r){
   body.payload_json = JSON.stringify({
     submission_id: r.id,
     driver: r.driver,
+    truck_number: r.truck_number || '',
+    fixed_by: r.fixed_by || '',
+    comments: r.comments || '',
     submitted_at: r.submitted_at,
     submitted_central: r.submitted_central,
     pass: r.pass, fail: r.fail, unchecked: r.unchecked,
@@ -359,6 +396,8 @@ $('submit').addEventListener('click', async () => {
   const driver = $('driver').value.trim();
   const msg = $('msg'); msg.className = 'msg';
   if (!driver) { msg.textContent = 'Enter your name.'; msg.className = 'msg bad'; $('driver').focus(); return; }
+  if (!$('truck').value.trim()) { msg.textContent = 'Enter the Truck Number.'; msg.className = 'msg bad'; $('truck').classList.add('bad');
+    $('truck').scrollIntoView({behavior:'smooth', block:'center'}); $('truck').focus({preventScroll:true}); return; }
   const missing = ITEMS.filter(n => !(state[n] && state[n].result));
   if (missing.length) { msg.textContent = 'Mark Pass or Fail for: ' + missing.join(', '); msg.className = 'msg bad';
     const idx = ITEMS.indexOf(missing[0]); document.querySelector('.item[data-i="' + idx + '"]').scrollIntoView({behavior:'smooth', block:'center'}); return; }
@@ -378,6 +417,7 @@ $('submit').addEventListener('click', async () => {
   $('submit').disabled = false;
   showConfirm(r);
   state = {}; renderItems(); renderRecent();
+  $('truck').value = ''; $('fixedBy').value = ''; $('comments').value = ''; renderTruckChips();
   if (SUBMIT_MODE !== 'hold' && r.status === 'sending') {
     sendQueued(r.id).then(res => {
       r.status = res === 'sent' ? 'sent' : res === 'network' ? 'queued' : 'unconfirmed';
@@ -395,7 +435,10 @@ function showConfirm(r){
   $('cTitle').textContent = r.fail ? 'Inspection saved — ' + r.fail + ' fail' : 'Inspection saved — all pass';
   $('cStatus').textContent = STATUS_TEXT[r.status] || '';
   $('cSummary').innerHTML = '<div><span>Driver</span><b>' + esc(r.driver) + '</b></div>' +
+    '<div><span>Truck Number</span><b>' + esc(r.truck_number || '—') + '</b></div>' +
     '<div><span>Submitted</span><b>' + esc(r.submitted_central) + '</b></div>' +
+    '<div><span>Fixed By</span><b>' + esc(r.fixed_by || '—') + '</b></div>' +
+    (r.comments ? '<div style="display:block"><span>Comments</span><div style="white-space:pre-wrap;font-weight:700;margin-top:4px">' + esc(r.comments) + '</div></div>' : '') +
     ITEMS.map(n => { const it = r.items[n]; const f = it.result === 'fail';
       return '<div><span>' + esc(n) + (it.notes ? '<br><small class="tag">' + esc(it.notes) + '</small>' : '') + '</span><b class="' + (f ? 'f' : 'ok') + '" style="color:' + (f ? '#fca5a5' : '#86efac') + '">' + (it.result ? it.result.toUpperCase() : 'NOT MARKED') + '</b></div>'; }).join('');
   $('formView').classList.add('hidden'); $('confirm').classList.remove('hidden');
@@ -418,7 +461,7 @@ function renderRecent(){
       else if (q) st = q.state === 'unconfirmed' ? 'unconfirmed' : q.state === 'sending' ? 'sending' : 'queued';
     }
     const tag = st === 'held' ? 'held for digest' : st === 'queued' ? 'waiting to send' : st === 'sending' ? 'sending\u2026' : st === 'unconfirmed' ? 'send not confirmed' : 'sent';
-    return '<li><span><b>' + esc(r.driver) + '</b><br><span class="tag">' + esc(r.submitted_central) + ' · ' + tag + '</span></span>' +
+    return '<li><span><b>' + esc(r.driver) + (r.truck_number ? ' · Truck ' + esc(r.truck_number) : '') + '</b>' + (r.fixed_by ? '<br><span class="tag">Fixed by ' + esc(r.fixed_by) + '</span>' : '') + '<br><span class="tag">' + esc(r.submitted_central) + ' · ' + tag + '</span></span>' +
       '<span class="' + (r.fail ? 'f' : 'ok') + '">' + (r.fail ? r.fail + ' fail' : 'All pass') + '</span></li>';
   }).join('') : '<li><span class="tag">No inspections on this phone yet.</span></li>';
 }
@@ -440,6 +483,21 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) flus
 })();
 renderItems(); renderRecent(); updateNet(); flushQueue();
 
+/* ---------- truck number chips (from trucks.txt) ---------- */
+function renderTruckChips(){
+  const c = store.get(TK, null);
+  const trucks = c ? parseTrucks(c.text) : [];
+  const cur = $('truck').value.trim();
+  $('truckChips').innerHTML = trucks.map(t => '<button type="button" data-no="' + esc(t.no) + '" aria-pressed="' + (t.no === cur) + '">' + esc(t.no) +
+    (t.status && t.status !== 'IN SERVICE' ? '<small>' + esc(t.status) + '</small>' : '') + '</button>').join('');
+}
+$('truckChips').addEventListener('click', e => {
+  const b = e.target.closest('button[data-no]'); if (!b) return;
+  $('truck').value = b.dataset.no; $('truck').classList.remove('bad'); $('msg').textContent = '';
+  renderTruckChips();
+});
+$('truck').addEventListener('input', () => { $('truck').classList.remove('bad'); renderTruckChips(); });
+
 /* ---------- tabs + Truck Status board (data: ./trucks.txt) ---------- */
 const TRUCKS_REFRESH_MS = 5 * 60 * 1000;
 const TK = 'pti.trucks';
@@ -451,6 +509,7 @@ function showTab(t){
   $('inspectionTab').classList.toggle('hidden', t !== 'inspection');
   $('trucksView').classList.toggle('hidden', t !== 'trucks');
   if (t === 'trucks') loadTrucks();
+renderTruckChips();
   window.scrollTo(0, 0);
 }
 $('tabInspection').addEventListener('click', () => showTab('inspection'));
@@ -499,7 +558,7 @@ async function loadTrucks(){
     const text = await res.text();
     if (/^\s*<(!doctype|html)/i.test(text)) throw new Error('not text');
     store.set(TK, {text, at: Date.now()});
-    renderTrucks(false);
+    renderTrucks(false); renderTruckChips();
   } catch(e) {
     renderTrucks(true);
   } finally { trucksLoading = false; }
