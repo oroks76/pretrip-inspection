@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pre-Trip">
+<title>Pre-Trip Inspection</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<style>
+  :root{--bg:#0b1220;--card:#16213a;--line:#2b3a5c;--text:#f5f7fb;--muted:#aab6cc;
+        --pass:#16a34a;--pass-on:#22c55e;--fail:#b91c1c;--fail-on:#ef4444;--accent:#facc15}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:19px;line-height:1.35}
+  header{position:sticky;top:0;z-index:5;background:#0b1220ee;backdrop-filter:blur(6px);
+    padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:2px solid var(--line);
+    display:flex;align-items:center;gap:12px}
+  header img{width:40px;height:40px;border-radius:9px}
+  header h1{font-size:24px;margin:0;flex:1}
+  .net{font-size:14px;font-weight:700;padding:5px 10px;border-radius:999px;background:#1f2d4d;color:var(--muted);white-space:nowrap}
+  .net.off{background:#7c2d12;color:#ffedd5}
+  main{max-width:640px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom))}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  label{display:block;font-weight:700;font-size:18px;margin-bottom:6px}
+  input[type=text]{width:100%;font-size:22px;padding:14px;border-radius:10px;border:2px solid #4b5d85;background:#0b1220;color:var(--text);min-height:60px}
+  input[type=text]:focus{outline:3px solid var(--accent);border-color:var(--accent)}
+  .clock{margin-top:10px;color:var(--muted);font-size:17px}
+  .clock b{color:var(--text)}
+  .progress{margin:4px 2px 10px;font-weight:700;color:var(--muted)}
+  .item h2{font-size:22px;margin:0 0 10px}
+  .item .n{color:var(--accent);margin-right:6px}
+  .pf{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .pf button{min-height:72px;font-size:24px;font-weight:800;border-radius:12px;border:3px solid #4b5d85;background:#0f1a30;color:var(--text);cursor:pointer}
+  .pf button.pass[aria-pressed=true]{background:var(--pass-on);border-color:#bbf7d0;color:#052e16}
+  .pf button.fail[aria-pressed=true]{background:var(--fail-on);border-color:#fecaca;color:#fff}
+  .notes{margin-top:10px}
+  .notes input{min-height:56px;font-size:19px}
+  .item.isfail .notes input{border-color:var(--fail-on)}
+  .submit{width:100%;min-height:76px;font-size:26px;font-weight:900;border-radius:14px;border:0;background:var(--accent);color:#1c1500;margin:6px 0 10px;cursor:pointer}
+  .submit:active{filter:brightness(.9)}
+  .msg{font-weight:700;margin:6px 2px;min-height:1.2em}
+  .msg.bad{color:#fca5a5}
+  h3{font-size:19px;margin:18px 2px 8px;color:var(--muted)}
+  ul.recent{list-style:none;padding:0;margin:0}
+  ul.recent li{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:17px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  ul.recent .f{color:#fca5a5;font-weight:800}
+  ul.recent .ok{color:#86efac;font-weight:800}
+  .tag{font-size:14px;color:var(--muted)}
+  footer{text-align:center;color:var(--muted);font-size:15px;margin-top:22px;padding-top:12px;border-top:1px solid var(--line)}
+  #confirm{text-align:center;padding-top:24px}
+  #confirm .big{font-size:72px;line-height:1}
+  #confirm h2{font-size:28px;margin:10px 0}
+  #confirm p{font-size:19px}
+  #confirm .summary{text-align:left}
+  #confirm .summary div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:18px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <img src="./icons/icon-192.png" alt="">
+  <h1>Pre-Trip Inspection</h1>
+  <span class="net" id="net">Online</span>
+</header>
+
+<main id="formView">
+  <section class="card">
+    <label for="driver">Driver name</label>
+    <input id="driver" type="text" autocomplete="name" autocapitalize="words" placeholder="Your name">
+    <div class="clock">Date &amp; time (saved at submit): <b id="now">—</b></div>
+  </section>
+
+  <p class="progress" id="progress"></p>
+  <div id="items"></div>
+
+  <button class="submit" id="submit" type="button">Submit inspection</button>
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+
+  <h3>My recent inspections</h3>
+  <ul class="recent" id="recent"></ul>
+
+  <footer>Reports go out at 7:00 AM and 1:00 PM Central</footer>
+</main>
+
+<main id="confirm" class="hidden">
+  <div class="big" id="cIcon">✓</div>
+  <h2 id="cTitle">Inspection saved</h2>
+  <p id="cStatus"></p>
+  <div class="card summary" id="cSummary"></div>
+  <button class="submit" id="again" type="button">Start new inspection</button>
+  <footer>Reports go out at 7:00 AM and 1:00 PM Central</footer>
+</main>
+
+<script>
+/* ===================== SUBMISSION SETTINGS =====================
+   SUBMIT_MODE:
+     'hold'       -> save on the device only, show "Saved — will be sent with the next digest". Nothing is posted.
+     'formsubmit' -> POST each inspection as JSON to SUBMIT_ENDPOINT (FormSubmit-style).
+   Current: 'formsubmit' to the bot's own inbox (collection inbox for the digest job), not the owner's.
+   Digests (7:00 AM / 1:00 PM Central) are produced by a separate scheduled job, not by this app.
+   ============================================================== */
+const SUBMIT_MODE = 'formsubmit';
+const SUBMIT_ENDPOINT = 'https://formsubmit.co/ajax/oo.311+pretrip@mail.grokbot.com';
+let POST_TIMEOUT_MS = 90000; // FormSubmit can take 30-60 s to answer
+const DIGEST_TIMES_CENTRAL = ['07:00', '13:00']; // for reference / footer text
+
+const ITEMS = [
+  'Transmission light (off = pass)',
+  'Windshield wipers working',
+  'Tires good',
+  'Windows good',
+  'Mirrors good',
+  'Heater working',
+  'Engine oil level',
+  'Transmission fluid level',
+];
+
+const K = {driver:'pti.driver', recent:'pti.recent', queue:'pti.queue', sent:'pti.sent'};
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
+};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function centralDisplay(iso){
+  return new Date(iso).toLocaleString('en-US', {timeZone:'America/Chicago', weekday:'short', month:'short', day:'numeric',
+    year:'numeric', hour:'numeric', minute:'2-digit'}) + ' CT';
+}
+function newId(){
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'pti-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+/* ---------- form ---------- */
+let state = {}; // item -> {result:'pass'|'fail', notes:''}
+function renderItems(){
+  $('items').innerHTML = ITEMS.map((name, i) => {
+    const st = state[name] || {};
+    return '<section class="card item' + (st.result === 'fail' ? ' isfail' : '') + '" data-i="' + i + '">' +
+      '<h2><span class="n">' + (i + 1) + '.</span>' + esc(name) + '</h2>' +
+      '<div class="pf">' +
+        '<button type="button" class="pass" data-r="pass" aria-pressed="' + (st.result === 'pass') + '">✓ Pass</button>' +
+        '<button type="button" class="fail" data-r="fail" aria-pressed="' + (st.result === 'fail') + '">✗ Fail</button>' +
+      '</div>' +
+      '<div class="notes"><input type="text" data-note="' + i + '" autocomplete="off" aria-label="Notes for ' + esc(name) + '" placeholder="' +
+        (st.result === 'fail' ? 'Describe the problem' : 'Notes (optional)') + '" value="' + esc(st.notes || '') + '"></div>' +
+    '</section>';
+  }).join('');
+  const done = ITEMS.filter(n => state[n] && state[n].result).length;
+  $('progress').textContent = done + ' of ' + ITEMS.length + ' checked';
+}
+$('items').addEventListener('click', e => {
+  const b = e.target.closest('button[data-r]'); if (!b) return;
+  const i = +b.closest('.item').dataset.i, name = ITEMS[i];
+  const st = state[name] || (state[name] = {notes:''});
+  st.result = st.result === b.dataset.r ? undefined : b.dataset.r; // tap again to clear
+  const card = b.closest('.item');
+  card.querySelectorAll('button[data-r]').forEach(x => x.setAttribute('aria-pressed', String(st.result === x.dataset.r)));
+  card.classList.toggle('isfail', st.result === 'fail');
+  card.querySelector('input').placeholder = st.result === 'fail' ? 'Describe the problem' : 'Notes (optional)';
+  $('progress').textContent = ITEMS.filter(n => state[n] && state[n].result).length + ' of ' + ITEMS.length + ' checked';
+  $('msg').textContent = '';
+});
+$('items').addEventListener('input', e => {
+  const inp = e.target.closest('input[data-note]'); if (!inp) return;
+  const name = ITEMS[+inp.dataset.note];
+  (state[name] || (state[name] = {})).notes = inp.value;
+});
+
+function tick(){ $('now').textContent = centralDisplay(new Date().toISOString()); }
+setInterval(tick, 1000); tick();
+
+$('driver').value = store.get(K.driver, '');
+$('driver').addEventListener('input', () => store.set(K.driver, $('driver').value.trim()));
+
+/* ---------- records ---------- */
+function buildRecord(){
+  const now = new Date();
+  const items = {};
+  let pass = 0, fail = 0, unchecked = 0;
+  ITEMS.forEach(n => {
+    const st = state[n] || {};
+    items[n] = {result: st.result || null, notes: (st.notes || '').trim()};
+    if (st.result === 'pass') pass++; else if (st.result === 'fail') fail++; else unchecked++;
+  });
+  return {
+    id: newId(),
+    driver: $('driver').value.trim(),
+    submitted_at: now.toISOString(),
+    submitted_central: centralDisplay(now.toISOString()),
+    pass, fail, unchecked, items,
+    status: 'held', // held | queued | sent
+  };
+}
+
+/* FormSubmit-style JSON body */
+function payload(r){
+  const body = {
+    _subject: 'PTI | ' + r.driver + ' | ' + r.submitted_central + ' | ' + r.fail + ' fail',
+    _template: 'table',
+    _captcha: 'false',
+    submission_id: r.id,
+    driver: r.driver,
+    submitted_at: r.submitted_at,
+    submitted_central: r.submitted_central,
+    result: r.pass + ' pass / ' + r.fail + ' fail' + (r.unchecked ? ' / ' + r.unchecked + ' not marked' : ''),
+  };
+  ITEMS.forEach(n => {
+    const it = r.items[n] || {};
+    body[n] = it.result === 'pass' ? 'PASS' + (it.notes ? ' - ' + it.notes : '')
+            : it.result === 'fail' ? 'FAIL' + (it.notes ? ' - ' + it.notes : '')
+            : 'not marked' + (it.notes ? ' - ' + it.notes : '');
+  });
+  // machine-readable copy for the digest job
+  body.payload_json = JSON.stringify({
+    submission_id: r.id,
+    driver: r.driver,
+    submitted_at: r.submitted_at,
+    submitted_central: r.submitted_central,
+    pass: r.pass, fail: r.fail, unchecked: r.unchecked,
+    items: ITEMS.map(n => { const it = r.items[n] || {}; return {name: n, result: it.result || 'not marked', notes: it.notes || ''}; }),
+  });
+  return body;
+}
+
+/* Returns 'sent' | 'network' (retryable) | 'timeout' (NOT retried: request may have arrived) | 'rejected' (server answered, not retried) */
+async function postInspection(r){
+  if (SUBMIT_MODE !== 'formsubmit' || !SUBMIT_ENDPOINT) return 'rejected';
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let timedOut = false;
+  const timer = ctrl ? setTimeout(() => { timedOut = true; ctrl.abort(); }, POST_TIMEOUT_MS) : null;
+  try {
+    const res = await fetch(SUBMIT_ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', 'Accept':'application/json'},
+      body: JSON.stringify(payload(r)), signal: ctrl ? ctrl.signal : undefined});
+    let data = null; try { data = await res.json(); } catch(e){}
+    window.__lastSubmitResponse = {status: res.status, body: data};
+    if (res.ok && data && String(data.success) === 'true') return 'sent';
+    if (res.ok && !data) return 'sent';
+    return 'rejected';
+  } catch(e) {
+    return timedOut ? 'timeout' : 'network';
+  } finally { if (timer) clearTimeout(timer); }
+}
+
+function updateRecentStatus(id, status){
+  const list = store.get(K.recent, []);
+  const x = list.find(r => r.id === id); if (x) x.status = status;
+  store.set(K.recent, list);
+}
+function setQueueState(id, patch){
+  const q = store.get(K.queue, []);
+  const x = q.find(e => e.id === id); if (x) Object.assign(x, patch);
+  store.set(K.queue, q);
+}
+function removeFromQueue(id){ store.set(K.queue, store.get(K.queue, []).filter(e => e.id !== id)); }
+function markSent(id){ const sent = store.get(K.sent, []); if (!sent.includes(id)) sent.push(id); store.set(K.sent, sent.slice(-500)); }
+
+const inflight = new Set();
+/* Send one queued record. Queue entries: {..., retry:true|false, state:'pending'|'sending'|'unconfirmed'} */
+async function sendQueued(id){
+  if (inflight.has(id)) return null;
+  const entry = store.get(K.queue, []).find(e => e.id === id);
+  if (!entry) return store.get(K.sent, []).includes(id) ? 'sent' : null;
+  if (store.get(K.sent, []).includes(id)) { removeFromQueue(id); updateRecentStatus(id, 'sent'); return 'sent'; }
+  inflight.add(id);
+  setQueueState(id, {state:'sending'});
+  let result;
+  try { result = await postInspection(entry); } finally { inflight.delete(id); }
+  if (result === 'sent') { markSent(id); removeFromQueue(id); updateRecentStatus(id, 'sent'); }
+  else if (result === 'network') { setQueueState(id, {state:'pending', retry:true}); updateRecentStatus(id, 'queued'); }
+  else { /* timeout or rejection: keep on device, never auto-resend (avoid duplicates) */
+    setQueueState(id, {state:'unconfirmed', retry:false, reason:result}); updateRecentStatus(id, 'unconfirmed'); }
+  renderRecent(); updateNet();
+  return result;
+}
+
+let flushing = false;
+async function flushQueue(){
+  if (SUBMIT_MODE !== 'formsubmit' || flushing || navigator.onLine === false) return;
+  flushing = true;
+  try {
+    const ids = store.get(K.queue, []).filter(e => e.retry && e.state !== 'sending' && !inflight.has(e.id)).map(e => e.id);
+    for (const id of ids) {
+      const res = await sendQueued(id);
+      if (res === 'network') break;
+    }
+  } finally { flushing = false; renderRecent(); updateNet(); }
+}
+
+async function deliver(r){
+  if (SUBMIT_MODE === 'hold') { r.status = 'held'; return; }
+  const queue = store.get(K.queue, []);
+  if (!queue.some(x => x.id === r.id) && !store.get(K.sent, []).includes(r.id))
+    queue.push(Object.assign({}, r, {state:'pending', retry:false}));
+  store.set(K.queue, queue);
+  if (navigator.onLine === false) { setQueueState(r.id, {retry:true}); r.status = 'queued'; return; }
+  const res = await sendQueued(r.id);
+  r.status = res === 'sent' ? 'sent' : res === 'network' ? 'queued' : 'unconfirmed';
+}
+
+const STATUS_TEXT = {
+  held: 'Saved — will be sent with the next digest',
+  queued: 'Saved on this phone — will send automatically when back online',
+  sending: 'Sending\u2026',
+  sent: 'Sent \u2713 \u2014 included in the next report (7:00 AM / 1:00 PM Central)',
+  unconfirmed: 'Saved on this phone \u2014 sending not confirmed (not resent automatically, to avoid duplicates)',
+};
+
+$('submit').addEventListener('click', async () => {
+  const driver = $('driver').value.trim();
+  const msg = $('msg'); msg.className = 'msg';
+  if (!driver) { msg.textContent = 'Enter your name.'; msg.className = 'msg bad'; $('driver').focus(); return; }
+  const missing = ITEMS.filter(n => !(state[n] && state[n].result));
+  if (missing.length) { msg.textContent = 'Mark Pass or Fail for: ' + missing.join(', '); msg.className = 'msg bad';
+    const idx = ITEMS.indexOf(missing[0]); document.querySelector('.item[data-i="' + idx + '"]').scrollIntoView({behavior:'smooth', block:'center'}); return; }
+  store.set(K.driver, driver);
+  const r = buildRecord();
+  // save locally first
+  const recent = store.get(K.recent, []); recent.unshift(r); store.set(K.recent, recent.slice(0, 50));
+  $('submit').disabled = true;
+  // save to queue first so nothing is lost
+  if (SUBMIT_MODE !== 'hold') {
+    const q = store.get(K.queue, []);
+    if (!q.some(x => x.id === r.id)) q.push(Object.assign({}, r, {state: navigator.onLine === false ? 'pending' : 'sending', retry: navigator.onLine === false}));
+    store.set(K.queue, q);
+    r.status = navigator.onLine === false ? 'queued' : 'sending';
+    updateRecentStatus(r.id, r.status);
+  } else { r.status = 'held'; updateRecentStatus(r.id, 'held'); }
+  $('submit').disabled = false;
+  showConfirm(r);
+  state = {}; renderItems(); renderRecent();
+  if (SUBMIT_MODE !== 'hold' && r.status === 'sending') {
+    sendQueued(r.id).then(res => {
+      r.status = res === 'sent' ? 'sent' : res === 'network' ? 'queued' : 'unconfirmed';
+      if (!$('confirm').classList.contains('hidden') && confirmingId === r.id) $('cStatus').textContent = STATUS_TEXT[r.status];
+      renderRecent(); updateNet();
+      if (res === 'network') flushQueue();
+    });
+  }
+});
+
+let confirmingId = null;
+function showConfirm(r){
+  confirmingId = r.id;
+  $('cIcon').textContent = r.fail ? '⚠' : '✓';
+  $('cTitle').textContent = r.fail ? 'Inspection saved — ' + r.fail + ' fail' : 'Inspection saved — all pass';
+  $('cStatus').textContent = STATUS_TEXT[r.status] || '';
+  $('cSummary').innerHTML = '<div><span>Driver</span><b>' + esc(r.driver) + '</b></div>' +
+    '<div><span>Submitted</span><b>' + esc(r.submitted_central) + '</b></div>' +
+    ITEMS.map(n => { const it = r.items[n]; const f = it.result === 'fail';
+      return '<div><span>' + esc(n) + (it.notes ? '<br><small class="tag">' + esc(it.notes) + '</small>' : '') + '</span><b class="' + (f ? 'f' : 'ok') + '" style="color:' + (f ? '#fca5a5' : '#86efac') + '">' + (it.result ? it.result.toUpperCase() : 'NOT MARKED') + '</b></div>'; }).join('');
+  $('formView').classList.add('hidden'); $('confirm').classList.remove('hidden');
+  window.scrollTo(0, 0);
+}
+$('again').addEventListener('click', () => {
+  $('confirm').classList.add('hidden'); $('formView').classList.remove('hidden');
+  $('msg').textContent = ''; window.scrollTo(0, 0);
+});
+
+function renderRecent(){
+  const list = store.get(K.recent, []);
+  const qmap = {}; store.get(K.queue, []).forEach(x => qmap[x.id] = x);
+  const sentIds = new Set(store.get(K.sent, []));
+  $('recent').innerHTML = list.length ? list.slice(0, 10).map(r => {
+    let st = r.status;
+    if (SUBMIT_MODE === 'formsubmit' && st !== 'sent') {
+      const q = qmap[r.id];
+      if (sentIds.has(r.id) || (!q && st !== 'held')) st = sentIds.has(r.id) ? 'sent' : st;
+      else if (q) st = q.state === 'unconfirmed' ? 'unconfirmed' : q.state === 'sending' ? 'sending' : 'queued';
+    }
+    const tag = st === 'held' ? 'held for digest' : st === 'queued' ? 'waiting to send' : st === 'sending' ? 'sending\u2026' : st === 'unconfirmed' ? 'send not confirmed' : 'sent';
+    return '<li><span><b>' + esc(r.driver) + '</b><br><span class="tag">' + esc(r.submitted_central) + ' · ' + tag + '</span></span>' +
+      '<span class="' + (r.fail ? 'f' : 'ok') + '">' + (r.fail ? r.fail + ' fail' : 'All pass') + '</span></li>';
+  }).join('') : '<li><span class="tag">No inspections on this phone yet.</span></li>';
+}
+
+function updateNet(){
+  const off = navigator.onLine === false;
+  const q = store.get(K.queue, []).length;
+  $('net').className = 'net' + (off ? ' off' : '');
+  $('net').textContent = (off ? 'Offline' : 'Online') + (q ? ' · ' + q + ' queued' : '');
+}
+window.addEventListener('online', () => { updateNet(); flushQueue(); });
+window.addEventListener('offline', updateNet);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) flushQueue(); });
+
+(function recoverInterrupted(){
+  const q = store.get(K.queue, []);
+  q.forEach(e => { if (e.state === 'sending' && !e.retry) { e.state = 'unconfirmed'; e.reason = 'interrupted'; } });
+  store.set(K.queue, q);
+})();
+renderItems(); renderRecent(); updateNet(); flushQueue();
+
+if ('serviceWorker' in navigator) {
+  const reg = () => navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
+}
+</script>
+</body>
+</html>
