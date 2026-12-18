@@ -17,15 +17,15 @@ Live: https://oroks76.github.io/pretrip-inspection/
 
 ## Form fields
 - **Driver name** (required) – remembered on the phone between inspections.
+- **Driver ID** (optional) – small text field next to Driver name. Remembered on the phone like the driver name.
 - **Truck Number** (required) – big numeric field under the driver name. Tap chips show the trucks listed in `trucks.txt`; tapping one fills the field. Any other truck number can be typed. Submit is blocked with "Enter the Truck Number." if it is empty. Not remembered between submissions.
 - Date & time – shown on screen and captured automatically at submit.
 - The 8 checklist items, each with Pass / Fail and optional notes.
-- **Fixed By** (optional) – name of the person who repaired/fixed the truck, placed after the 8 items. Hint: "Leave blank if no repair was needed".
 - **Comments** (optional) – one large general text box at the very bottom, just above Submit, separate from the per-item notes. Hint: "Anything about the truck or anything else (optional)".
 
-Both Truck Number and Fixed By appear on the confirmation screen and in "My recent inspections"; Comments appear on the confirmation screen.
+Truck Number and Driver ID appear on the confirmation screen and in "My recent inspections"; Comments appear on the confirmation screen.
 
-Submission fields sent: `_subject` "PTI | <driver> | Truck <number> | <datetime Central> | <n> fail", `_template`, `_captcha`, `submission_id`, `driver`, `Truck Number`, `Fixed By`, `Comments`, `submitted_at`, `submitted_central`, `result`, one field per checklist item, and `payload_json` (keys: submission_id, driver, truck_number, fixed_by, comments, submitted_at, submitted_central, pass, fail, unchecked, items[]).
+Submission fields sent: `_subject` "PTI | <driver> | Truck <number> | <datetime Central> | <n> fail", `_template`, `_captcha`, `submission_id`, `driver`, `Driver ID`, `Truck Number`, `Comments`, `submitted_at`, `submitted_central`, `result`, one field per checklist item, and `payload_json` (keys: submission_id, driver, driver_id, truck_number, comments, submitted_at, submitted_central, pass, fail, unchecked, items[]).
 
 ## Install on a phone home screen
 - **Android (Chrome):** open the live link, tap the three-dot menu, then **Install app** (or **Add to Home screen**).
@@ -72,3 +72,4 @@ The app loads `trucks.txt` from the network when it opens, every 5 minutes while
 - `sw.js` – offline cache
 - `trucks.txt` – Truck Status board data (edit on GitHub)
 - `.nojekyll` – serve files as-is on GitHub Pages
+

@@ -97,6 +97,10 @@
   .chips button small{display:block;font-size:13px;font-weight:700;opacity:.85}
   textarea{width:100%;min-height:150px;font:inherit;font-size:21px;line-height:1.35;padding:14px;border-radius:10px;border:2px solid #4b5d85;background:#0b1220;color:var(--text);resize:vertical}
   textarea:focus{outline:3px solid var(--accent);border-color:var(--accent)}
+  .driverrow{display:flex;gap:12px;align-items:flex-end}
+  .driverrow .dname{flex:1 1 auto;min-width:0}
+  .driverrow .did{flex:0 0 34%;min-width:0}
+  .driverrow label{white-space:nowrap}
   .hint{color:var(--muted);font-size:16px;margin-top:6px}
   .msg.bad{font-size:22px}
   .hidden{display:none!important}
@@ -116,8 +120,12 @@
 <div id="inspectionTab">
 <main id="formView">
   <section class="card">
-    <label for="driver">Driver name</label>
-    <input id="driver" type="text" autocomplete="name" autocapitalize="words" placeholder="Your name">
+    <div class="driverrow">
+      <div class="dname"><label for="driver">Driver name</label>
+      <input id="driver" type="text" autocomplete="name" autocapitalize="words" placeholder="Your name"></div>
+      <div class="did"><label for="driverId">Driver ID <span class="opt">(optional)</span></label>
+      <input id="driverId" type="text" autocomplete="off" placeholder="ID"></div>
+    </div>
     <label for="truck" style="margin-top:14px">Truck Number <span class="req">(required)</span></label>
     <input id="truck" class="truckin" type="text" inputmode="numeric" autocomplete="off" placeholder="Truck number">
     <div class="chips" id="truckChips" aria-label="Trucks on the Truck Status list"></div>
@@ -126,12 +134,6 @@
 
   <p class="progress" id="progress"></p>
   <div id="items"></div>
-
-  <section class="card">
-    <label for="fixedBy">Fixed By <span class="opt">(optional)</span></label>
-    <input id="fixedBy" type="text" autocomplete="off" autocapitalize="words" placeholder="Name of person who fixed it">
-    <div class="hint">Leave blank if no repair was needed</div>
-  </section>
 
   <section class="card">
     <label for="comments">Comments <span class="opt">(optional)</span></label>
@@ -191,7 +193,7 @@ const ITEMS = [
   'Transmission fluid level',
 ];
 
-const K = {driver:'pti.driver', recent:'pti.recent', queue:'pti.queue', sent:'pti.sent'};
+const K = {driver:'pti.driver', driverId:'pti.driverId', recent:'pti.recent', queue:'pti.queue', sent:'pti.sent'};
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
@@ -249,6 +251,8 @@ setInterval(tick, 1000); tick();
 
 $('driver').value = store.get(K.driver, '');
 $('driver').addEventListener('input', () => store.set(K.driver, $('driver').value.trim()));
+$('driverId').value = store.get(K.driverId, '');
+$('driverId').addEventListener('input', () => store.set(K.driverId, $('driverId').value.trim()));
 
 /* ---------- records ---------- */
 function buildRecord(){
@@ -264,7 +268,7 @@ function buildRecord(){
     id: newId(),
     driver: $('driver').value.trim(),
     truck_number: $('truck').value.trim(),
-    fixed_by: $('fixedBy').value.trim(),
+    driver_id: $('driverId').value.trim(),
     comments: $('comments').value.trim(),
     submitted_at: now.toISOString(),
     submitted_central: centralDisplay(now.toISOString()),
@@ -282,7 +286,7 @@ function payload(r){
     submission_id: r.id,
     driver: r.driver,
     'Truck Number': r.truck_number || '',
-    'Fixed By': r.fixed_by || '',
+    'Driver ID': r.driver_id || '',
     'Comments': r.comments || '',
     submitted_at: r.submitted_at,
     submitted_central: r.submitted_central,
@@ -299,7 +303,7 @@ function payload(r){
     submission_id: r.id,
     driver: r.driver,
     truck_number: r.truck_number || '',
-    fixed_by: r.fixed_by || '',
+    driver_id: r.driver_id || '',
     comments: r.comments || '',
     submitted_at: r.submitted_at,
     submitted_central: r.submitted_central,
@@ -417,7 +421,7 @@ $('submit').addEventListener('click', async () => {
   $('submit').disabled = false;
   showConfirm(r);
   state = {}; renderItems(); renderRecent();
-  $('truck').value = ''; $('fixedBy').value = ''; $('comments').value = ''; renderTruckChips();
+  $('truck').value = ''; $('comments').value = ''; renderTruckChips();
   if (SUBMIT_MODE !== 'hold' && r.status === 'sending') {
     sendQueued(r.id).then(res => {
       r.status = res === 'sent' ? 'sent' : res === 'network' ? 'queued' : 'unconfirmed';
@@ -435,9 +439,9 @@ function showConfirm(r){
   $('cTitle').textContent = r.fail ? 'Inspection saved — ' + r.fail + ' fail' : 'Inspection saved — all pass';
   $('cStatus').textContent = STATUS_TEXT[r.status] || '';
   $('cSummary').innerHTML = '<div><span>Driver</span><b>' + esc(r.driver) + '</b></div>' +
+    (r.driver_id ? '<div><span>Driver ID</span><b>' + esc(r.driver_id) + '</b></div>' : '') +
     '<div><span>Truck Number</span><b>' + esc(r.truck_number || '—') + '</b></div>' +
     '<div><span>Submitted</span><b>' + esc(r.submitted_central) + '</b></div>' +
-    '<div><span>Fixed By</span><b>' + esc(r.fixed_by || '—') + '</b></div>' +
     (r.comments ? '<div style="display:block"><span>Comments</span><div style="white-space:pre-wrap;font-weight:700;margin-top:4px">' + esc(r.comments) + '</div></div>' : '') +
     ITEMS.map(n => { const it = r.items[n]; const f = it.result === 'fail';
       return '<div><span>' + esc(n) + (it.notes ? '<br><small class="tag">' + esc(it.notes) + '</small>' : '') + '</span><b class="' + (f ? 'f' : 'ok') + '" style="color:' + (f ? '#fca5a5' : '#86efac') + '">' + (it.result ? it.result.toUpperCase() : 'NOT MARKED') + '</b></div>'; }).join('');
@@ -461,7 +465,7 @@ function renderRecent(){
       else if (q) st = q.state === 'unconfirmed' ? 'unconfirmed' : q.state === 'sending' ? 'sending' : 'queued';
     }
     const tag = st === 'held' ? 'held for digest' : st === 'queued' ? 'waiting to send' : st === 'sending' ? 'sending\u2026' : st === 'unconfirmed' ? 'send not confirmed' : 'sent';
-    return '<li><span><b>' + esc(r.driver) + (r.truck_number ? ' · Truck ' + esc(r.truck_number) : '') + '</b>' + (r.fixed_by ? '<br><span class="tag">Fixed by ' + esc(r.fixed_by) + '</span>' : '') + '<br><span class="tag">' + esc(r.submitted_central) + ' · ' + tag + '</span></span>' +
+    return '<li><span><b>' + esc(r.driver) + (r.truck_number ? ' · Truck ' + esc(r.truck_number) : '') + '</b>' + (r.driver_id ? ' · ID ' + esc(r.driver_id) : '') + '<br><span class="tag">' + esc(r.submitted_central) + ' · ' + tag + '</span></span>' +
       '<span class="' + (r.fail ? 'f' : 'ok') + '">' + (r.fail ? r.fail + ' fail' : 'All pass') + '</span></li>';
   }).join('') : '<li><span class="tag">No inspections on this phone yet.</span></li>';
 }
